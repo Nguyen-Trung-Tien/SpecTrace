@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   type CreateTestCaseRequest,
   ErrorCode,
@@ -16,6 +16,7 @@ import { DRIZZLE_DB, type DrizzleDatabase } from "../../database/database.module
 import { AuditLogsService } from "../audit-logs/audit-logs.service.js";
 import type { RequestMeta } from "../auth/auth.service.js";
 import { CountersService } from "../counters/counters.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { ProjectsRepository } from "../projects/projects.repository.js";
 import { RequirementsRepository } from "../requirements/requirements.repository.js";
 import { TestCasesRepository } from "./test-cases.repository.js";
@@ -38,6 +39,7 @@ export class TestCasesService {
     private readonly projectsRepository: ProjectsRepository,
     private readonly countersService: CountersService,
     private readonly auditLogsService: AuditLogsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async list(
@@ -423,7 +425,7 @@ export class TestCasesService {
       );
     }
 
-    await this.db.transaction(async (tx) => {
+    const reviewEvent = await this.db.transaction(async (tx) => {
       const updated = await this.testCasesRepository.acknowledgeReviewStatus(
         projectId,
         tcId,
@@ -454,6 +456,28 @@ export class TestCasesService {
         ipAddress: meta.ipAddress,
         userAgent: meta.userAgent,
       });
+
+      const recipientUserIds =
+        (await this.notificationsService?.notifyProjectUsersInTx(tx, {
+          projectId,
+          actorId: userId,
+          roles: ["BA", "ADMIN"],
+          type: "TEST_CASE_REVIEWED",
+          title: `${updated.code} reviewed and marked READY`,
+          link: `/projects/${projectId}/test-cases?selected=${updated.id}`,
+        })) ?? [];
+
+      return { code: updated.code, recipientUserIds };
+    });
+
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "testcase.reviewed",
+      actorId: userId,
+      entityCode: reviewEvent.code,
+      message: `${reviewEvent.code} reviewed and marked READY`,
+      link: `/projects/${projectId}/test-cases?selected=${tcId}`,
+      recipientUserIds: reviewEvent.recipientUserIds,
     });
 
     return this.getById(projectId, tcId);

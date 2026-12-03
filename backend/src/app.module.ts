@@ -15,10 +15,13 @@ import { AuthModule } from "./modules/auth/auth.module.js";
 import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard.js";
 import { BugsModule } from "./modules/bugs/bugs.module.js";
 import { CountersModule } from "./modules/counters/counters.module.js";
+import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { ProjectsModule } from "./modules/projects/projects.module.js";
 import { RequirementsModule } from "./modules/requirements/requirements.module.js";
+import { SearchModule } from "./modules/search/search.module.js";
 import { TestCasesModule } from "./modules/test-cases/test-cases.module.js";
 import { TestRunsModule } from "./modules/test-runs/test-runs.module.js";
+import { TraceabilityModule } from "./modules/traceability/traceability.module.js";
 
 @Module({
   imports: [
@@ -86,10 +89,13 @@ import { TestRunsModule } from "./modules/test-runs/test-runs.module.js";
     CountersModule,
     AuthModule,
     ProjectsModule,
+    NotificationsModule,
     RequirementsModule,
     TestCasesModule,
     TestRunsModule,
     BugsModule,
+    TraceabilityModule,
+    SearchModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   type CompareRequirementVersionsQuery,
   type CreateRequirementRequest,
@@ -17,6 +17,7 @@ import { DRIZZLE_DB, type DrizzleDatabase } from "../../database/database.module
 import { AuditLogsService } from "../audit-logs/audit-logs.service.js";
 import type { RequestMeta } from "../auth/auth.service.js";
 import { CountersService } from "../counters/counters.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { ProjectsRepository } from "../projects/projects.repository.js";
 import { RequirementsRepository } from "./requirements.repository.js";
 
@@ -63,6 +64,7 @@ export class RequirementsService {
     private readonly projectsRepository: ProjectsRepository,
     private readonly countersService: CountersService,
     private readonly auditLogsService: AuditLogsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async list(
@@ -272,7 +274,7 @@ export class RequirementsService {
 
     const nextVersion = contentChanged ? current.version + 1 : current.version;
 
-    await this.db.transaction(async (tx) => {
+    const impactResult = await this.db.transaction(async (tx) => {
       const updated = await this.requirementsRepository.updateWithOptimisticLock(
         projectId,
         reqId,
@@ -386,6 +388,12 @@ export class RequirementsService {
             })),
             tx,
           );
+
+          return {
+            code: updated.code,
+            flaggedCount: flaggedTestCases.length,
+            recipientUserIds: qaUserIds,
+          };
         }
       } else {
         const action = nextStatus !== current.status ? "STATUS_CHANGE" : "UPDATE";
@@ -404,7 +412,21 @@ export class RequirementsService {
           userAgent: meta.userAgent,
         });
       }
+
+      return null;
     });
+
+    if (impactResult) {
+      this.notificationsService?.emitProjectEventAfterCommit({
+        projectId,
+        type: "requirement.updated_impact",
+        actorId: userId,
+        entityCode: impactResult.code,
+        message: `${impactResult.code} updated to v${nextVersion} — ${impactResult.flaggedCount} test case(s) need review`,
+        link: `/projects/${projectId}/test-cases?status=NEEDS_REVIEW`,
+        recipientUserIds: impactResult.recipientUserIds,
+      });
+    }
 
     return this.getById(projectId, reqId);
   }

@@ -3,6 +3,9 @@
 import { useTheme } from "@/components/providers/app-providers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NotificationBell } from "@/features/notifications/components/notification-bell";
+import { useProjectSse } from "@/features/notifications/hooks/use-project-sse";
+import { CommandPalette } from "@/features/search/components/command-palette";
 import { apiClient } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/stores/auth.store";
@@ -21,6 +24,7 @@ import {
   LogOut,
   Moon,
   Play,
+  Search,
   Settings,
   Sun,
 } from "lucide-react";
@@ -34,13 +38,13 @@ interface AppShellProps {
 }
 
 const PROJECT_NAV_ITEMS = [
-  { label: "Dashboard", icon: LayoutDashboard, segment: null },
+  { label: "Dashboard", icon: LayoutDashboard, segment: "" },
   { label: "Requirements", icon: FileText, segment: "requirements" },
   { label: "Test Cases", icon: CheckSquare, segment: "test-cases" },
   { label: "Test Runs", icon: Play, segment: "test-runs" },
   { label: "Bugs", icon: Bug, segment: "bugs" },
-  { label: "Traceability", icon: GitBranch, segment: null },
-  { label: "Audit Logs", icon: Activity, segment: null },
+  { label: "Traceability", icon: GitBranch, segment: "traceability" },
+  { label: "Audit Logs", icon: Activity, segment: "audit-logs" },
 ] as const;
 
 export function AppShell({ children, breadcrumb }: AppShellProps) {
@@ -51,6 +55,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
   const { theme, toggleTheme } = useTheme();
   const { user, isInitialized, clearAuth } = useAuthStore();
   const [collapsed, setCollapsed] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
 
   useEffect(() => {
     if (isInitialized && !user) {
@@ -66,6 +71,8 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
   const activeProjectId = params?.projectId ?? projects?.[0]?.id;
   const activeProject = projects?.find((p) => p.id === activeProjectId);
+
+  useProjectSse(activeProjectId);
 
   const handleLogout = async () => {
     try {
@@ -133,9 +140,12 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
           {PROJECT_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            if (item.segment && activeProjectId) {
-              const href = `/projects/${activeProjectId}/${item.segment}`;
-              const isActive = pathname.startsWith(href);
+            if (activeProjectId) {
+              const href =
+                item.segment === ""
+                  ? `/projects/${activeProjectId}`
+                  : `/projects/${activeProjectId}/${item.segment}`;
+              const isActive = item.segment === "" ? pathname === href : pathname.startsWith(href);
               return (
                 <Link
                   key={item.label}
@@ -156,18 +166,11 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
             return (
               <div
                 key={item.label}
-                title={`${item.label} (Upcoming Phase)`}
-                className="flex cursor-not-allowed items-center justify-between rounded-md px-2.5 py-2 text-sm text-muted opacity-60"
+                title="Select a project first"
+                className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted opacity-60"
               >
-                <div className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span>{item.label}</span>}
-                </div>
-                {!collapsed && (
-                  <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                    Soon
-                  </span>
-                )}
+                <Icon className="h-4 w-4 shrink-0" />
+                {!collapsed && <span>{item.label}</span>}
               </div>
             );
           })}
@@ -224,7 +227,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
                 value={activeProject?.id ?? ""}
                 onChange={(e) => {
                   if (e.target.value) {
-                    router.push(`/projects/${e.target.value}/settings`);
+                    router.push(`/projects/${e.target.value}`);
                   }
                 }}
                 className="h-8 rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
@@ -242,11 +245,24 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandOpen(true)}
+              className="hidden h-8 gap-2 px-2.5 text-xs text-muted sm:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Quick Jump...</span>
+              <kbd className="rounded border border-border-subtle bg-elevated px-1 font-mono text-[10px]">
+                ⌘K
+              </kbd>
+            </Button>
             {activeProject && (
               <Badge variant="accent" className="font-mono">
                 {activeProject.myRole}
               </Badge>
             )}
+            <NotificationBell projectId={activeProjectId} />
             <Button
               variant="ghost"
               size="icon"
@@ -261,6 +277,12 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
         <main className="flex-1 p-6">{children}</main>
       </div>
+
+      <CommandPalette
+        projectId={activeProjectId}
+        open={commandOpen}
+        onOpenChange={setCommandOpen}
+      />
     </div>
   );
 }

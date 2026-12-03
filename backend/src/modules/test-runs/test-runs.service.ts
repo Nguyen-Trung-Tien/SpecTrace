@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   type CompleteTestRunRequest,
   type CreateTestRunRequest,
@@ -15,6 +15,7 @@ import { AppException } from "../../common/exceptions/app.exception.js";
 import { DRIZZLE_DB, type DrizzleDatabase } from "../../database/database.module.js";
 import { AuditLogsService } from "../audit-logs/audit-logs.service.js";
 import { CountersService } from "../counters/counters.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { ProjectsRepository } from "../projects/projects.repository.js";
 import { TestRunsRepository } from "./test-runs.repository.js";
 
@@ -31,6 +32,7 @@ export class TestRunsService {
     private readonly projectsRepository: ProjectsRepository,
     private readonly countersService: CountersService,
     private readonly auditLogsService: AuditLogsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async list(
@@ -222,7 +224,7 @@ export class TestRunsService {
     input: CompleteTestRunRequest,
     meta: RequestMeta,
   ): Promise<TestRunDetail> {
-    await this.db.transaction(async (tx) => {
+    const completedEvent = await this.db.transaction(async (tx) => {
       const current = await this.testRunsRepository.findById(projectId, runId, tx);
       if (!current) {
         throw new AppException(ErrorCode.TR_NOT_FOUND, HttpStatus.NOT_FOUND, "Test run not found");
@@ -257,6 +259,28 @@ export class TestRunsService {
         ipAddress: meta.ipAddress,
         userAgent: meta.userAgent,
       });
+
+      const recipientUserIds =
+        (await this.notificationsService?.notifyProjectUsersInTx(tx, {
+          projectId,
+          actorId,
+          roles: ["BA", "QA", "ADMIN"],
+          type: "TEST_RUN_COMPLETED",
+          title: `${current.code} (${current.name}) marked ${input.status}`,
+          link: `/projects/${projectId}/test-runs/${runId}`,
+        })) ?? [];
+
+      return { code: current.code, recipientUserIds };
+    });
+
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "testrun.updated",
+      actorId,
+      entityCode: completedEvent.code,
+      message: `${completedEvent.code} marked ${input.status}`,
+      link: `/projects/${projectId}/test-runs/${runId}`,
+      recipientUserIds: completedEvent.recipientUserIds,
     });
 
     return this.getById(projectId, runId);
@@ -298,7 +322,7 @@ export class TestRunsService {
     input: RecordTestResultRequest,
     meta: RequestMeta,
   ): Promise<TestResultItem> {
-    const runId = await this.db.transaction(async (tx) => {
+    const { testRunId: runId, runCode } = await this.db.transaction(async (tx) => {
       const current = await this.testRunsRepository.findResultById(projectId, resultId, tx);
       if (!current) {
         throw new AppException(
@@ -360,7 +384,17 @@ export class TestRunsService {
         userAgent: meta.userAgent,
       });
 
-      return current.testRunId;
+      return { testRunId: current.testRunId, runCode: current.runCode };
+    });
+
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "testrun.updated",
+      actorId,
+      entityCode: runCode,
+      message: `${runCode} test result updated to ${input.status}`,
+      link: `/projects/${projectId}/test-runs/${runId}`,
+      recipientUserIds: [],
     });
 
     const detail = await this.getById(projectId, runId);

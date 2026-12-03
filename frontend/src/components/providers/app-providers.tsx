@@ -4,6 +4,7 @@ import { refreshSessionWithMutex } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth.store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
+import { Toaster } from "sonner";
 
 type Theme = "dark" | "light";
 
@@ -62,7 +63,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        <Toaster theme={theme} position="bottom-right" richColors closeButton />
+      </QueryClientProvider>
     </ThemeContext.Provider>
   );
 }

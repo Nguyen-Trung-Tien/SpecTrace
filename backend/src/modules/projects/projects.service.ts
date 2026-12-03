@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   type AddProjectMemberRequest,
   type CreateProjectRequest,
@@ -14,6 +14,7 @@ import { AppException } from "../../common/exceptions/app.exception.js";
 import { DRIZZLE_DB, type DrizzleDatabase } from "../../database/database.module.js";
 import { AuditLogsService } from "../audit-logs/audit-logs.service.js";
 import type { RequestMeta } from "../auth/auth.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { ProjectsRepository } from "./projects.repository.js";
 
 @Injectable()
@@ -22,6 +23,7 @@ export class ProjectsService {
     @Inject(DRIZZLE_DB) private readonly db: DrizzleDatabase,
     private readonly projectsRepository: ProjectsRepository,
     private readonly auditLogsService: AuditLogsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async listForUser(userId: string): Promise<ProjectSummary[]> {
@@ -263,7 +265,26 @@ export class ProjectsService {
         userAgent: meta.userAgent,
       });
 
+      await this.notificationsService?.notifyProjectUsersInTx(tx, {
+        projectId,
+        actorId,
+        explicitUserIds: [targetUser.id],
+        type: "MEMBER_ADDED",
+        title: `You were added to project as ${dto.role}`,
+        link: `/projects/${projectId}`,
+      });
+
       return member;
+    });
+
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "member.updated",
+      actorId,
+      entityCode: null,
+      message: `${targetUser.fullName} joined project as ${dto.role}`,
+      link: `/projects/${projectId}/settings`,
+      recipientUserIds: targetUser.id !== actorId ? [targetUser.id] : [],
     });
 
     return {

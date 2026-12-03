@@ -43,8 +43,9 @@ export const ErrorCode = {
   BUG_SOURCE_NOT_FAILED: "BUG_SOURCE_NOT_FAILED",
   BUG_INVALID_TRANSITION: "BUG_INVALID_TRANSITION",
 
-  // SSE
+  // SSE & Notifications
   SSE_CONNECTION_LIMIT: "SSE_CONNECTION_LIMIT",
+  NOTIFICATION_NOT_FOUND: "NOTIFICATION_NOT_FOUND",
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

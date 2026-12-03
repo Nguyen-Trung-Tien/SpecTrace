@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from "@nestjs/common";
+import { HttpStatus, Inject, Injectable, Optional } from "@nestjs/common";
 import {
   type BugDetail,
   type BugListQuery,
@@ -16,6 +16,7 @@ import { AppException } from "../../common/exceptions/app.exception.js";
 import { DRIZZLE_DB, type DrizzleDatabase } from "../../database/database.module.js";
 import { AuditLogsService } from "../audit-logs/audit-logs.service.js";
 import { CountersService } from "../counters/counters.service.js";
+import { NotificationsService } from "../notifications/notifications.service.js";
 import { ProjectsRepository } from "../projects/projects.repository.js";
 import { BugsRepository } from "./bugs.repository.js";
 
@@ -32,6 +33,7 @@ export class BugsService {
     private readonly projectsRepository: ProjectsRepository,
     private readonly countersService: CountersService,
     private readonly auditLogsService: AuditLogsService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   async list(
@@ -68,7 +70,7 @@ export class BugsService {
     input: CreateBugRequest,
     meta: BugRequestMeta,
   ): Promise<BugDetail> {
-    const bugId = await this.db.transaction(async (tx) => {
+    const createdEvent = await this.db.transaction(async (tx) => {
       if (input.assigneeId) {
         const isMember = await this.bugsRepository.isProjectMember(projectId, input.assigneeId, tx);
         if (!isMember) {
@@ -166,10 +168,31 @@ export class BugsService {
         });
       }
 
-      return created.id;
+      const recipientUserIds =
+        (await this.notificationsService?.notifyProjectUsersInTx(tx, {
+          projectId,
+          actorId,
+          roles: ["DEV", "QA", "ADMIN"],
+          explicitUserIds: created.assigneeId ? [created.assigneeId] : undefined,
+          type: "BUG_CREATED",
+          title: `${created.code}: ${created.title}`,
+          link: `/projects/${projectId}/bugs?selected=${created.id}`,
+        })) ?? [];
+
+      return { id: created.id, code: created.code, title: created.title, recipientUserIds };
     });
 
-    return this.getById(projectId, bugId);
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "bug.created",
+      actorId,
+      entityCode: createdEvent.code,
+      message: `New bug ${createdEvent.code}: ${createdEvent.title}`,
+      link: `/projects/${projectId}/bugs?selected=${createdEvent.id}`,
+      recipientUserIds: createdEvent.recipientUserIds,
+    });
+
+    return this.getById(projectId, createdEvent.id);
   }
 
   async createFromTestResult(
@@ -179,7 +202,7 @@ export class BugsService {
     input: CreateBugFromResultRequest,
     meta: BugRequestMeta,
   ): Promise<BugDetail> {
-    const bugId = await this.db.transaction(async (tx) => {
+    const createdBugEvent = await this.db.transaction(async (tx) => {
       const result = await this.bugsRepository.findTestResultForBugCreation(
         projectId,
         resultId,
@@ -322,10 +345,31 @@ export class BugsService {
         });
       }
 
-      return created.id;
+      const recipientUserIds =
+        (await this.notificationsService?.notifyProjectUsersInTx(tx, {
+          projectId,
+          actorId,
+          roles: ["DEV", "QA", "ADMIN"],
+          explicitUserIds: created.assigneeId ? [created.assigneeId] : undefined,
+          type: "BUG_CREATED",
+          title: `${created.code}: ${created.title}`,
+          link: `/projects/${projectId}/bugs?selected=${created.id}`,
+        })) ?? [];
+
+      return { id: created.id, code: created.code, title: created.title, recipientUserIds };
     });
 
-    return this.getById(projectId, bugId);
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "bug.created",
+      actorId,
+      entityCode: createdBugEvent.code,
+      message: `New bug ${createdBugEvent.code}: ${createdBugEvent.title}`,
+      link: `/projects/${projectId}/bugs?selected=${createdBugEvent.id}`,
+      recipientUserIds: createdBugEvent.recipientUserIds,
+    });
+
+    return this.getById(projectId, createdBugEvent.id);
   }
 
   async update(
@@ -335,7 +379,7 @@ export class BugsService {
     input: UpdateBugRequest,
     meta: BugRequestMeta,
   ): Promise<BugDetail> {
-    await this.db.transaction(async (tx) => {
+    const transitionEvent = await this.db.transaction(async (tx) => {
       const current = await this.bugsRepository.findById(projectId, bugId, tx);
       if (!current) {
         throw new AppException(ErrorCode.BUG_NOT_FOUND, HttpStatus.NOT_FOUND, "Bug not found");
@@ -437,7 +481,7 @@ export class BugsService {
     input: TransitionBugRequest,
     meta: BugRequestMeta,
   ): Promise<BugDetail> {
-    await this.db.transaction(async (tx) => {
+    const transitionEvent = await this.db.transaction(async (tx) => {
       const current = await this.bugsRepository.findById(projectId, bugId, tx);
       if (!current) {
         throw new AppException(ErrorCode.BUG_NOT_FOUND, HttpStatus.NOT_FOUND, "Bug not found");
@@ -516,6 +560,39 @@ export class BugsService {
         ipAddress: meta.ipAddress,
         userAgent: meta.userAgent,
       });
+
+      const explicitUsers = [current.reporterId, current.assigneeId].filter((id): id is string =>
+        Boolean(id),
+      );
+      const targetRoles =
+        input.toStatus === "FIXED"
+          ? (["QA", "ADMIN"] as const)
+          : input.toStatus === "REOPENED" || input.toStatus === "OPEN"
+            ? (["DEV", "ADMIN"] as const)
+            : (["QA", "DEV"] as const);
+
+      const recipientUserIds =
+        (await this.notificationsService?.notifyProjectUsersInTx(tx, {
+          projectId,
+          actorId,
+          roles: [...targetRoles],
+          explicitUserIds: explicitUsers,
+          type: "BUG_STATUS_CHANGED",
+          title: `${current.code} moved to ${input.toStatus}`,
+          link: `/projects/${projectId}/bugs?selected=${bugId}`,
+        })) ?? [];
+
+      return { code: current.code, recipientUserIds };
+    });
+
+    this.notificationsService?.emitProjectEventAfterCommit({
+      projectId,
+      type: "bug.status_changed",
+      actorId,
+      entityCode: transitionEvent.code,
+      message: `${transitionEvent.code} status changed to ${input.toStatus}`,
+      link: `/projects/${projectId}/bugs?selected=${bugId}`,
+      recipientUserIds: transitionEvent.recipientUserIds,
     });
 
     return this.getById(projectId, bugId);
