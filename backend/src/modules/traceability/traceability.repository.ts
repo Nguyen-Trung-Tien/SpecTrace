@@ -250,8 +250,8 @@ export class TraceabilityRepository {
           priority: requirements.priority,
           total: sql<number>`count(*)::int`,
           targetCount: sql<number>`count(*) filter (where ${requirements.status} in ('APPROVED', 'REVIEW'))::int`,
-          coveredTargetCount: sql<number>`count(*) filter (where ${requirements.status} in ('APPROVED', 'REVIEW') and exists (select 1 from req_testcase_links rtl inner join test_cases tc on tc.id = rtl.test_case_id where rtl.requirement_id = ${requirements.id} and tc.deleted_at is null))::int`,
-          coveredAnyCount: sql<number>`count(*) filter (where exists (select 1 from req_testcase_links rtl inner join test_cases tc on tc.id = rtl.test_case_id where rtl.requirement_id = ${requirements.id} and tc.deleted_at is null))::int`,
+          coveredTargetCount: sql<number>`count(*) filter (where ${requirements.status} in ('APPROVED', 'REVIEW') and exists (select 1 from req_testcase_links rtl inner join test_cases tc on tc.id = rtl.test_case_id where rtl.requirement_id = "requirements"."id" and tc.deleted_at is null))::int`,
+          coveredAnyCount: sql<number>`count(*) filter (where exists (select 1 from req_testcase_links rtl inner join test_cases tc on tc.id = rtl.test_case_id where rtl.requirement_id = "requirements"."id" and tc.deleted_at is null))::int`,
         })
         .from(requirements)
         .where(and(eq(requirements.projectId, projectId), isNull(requirements.deletedAt)))
