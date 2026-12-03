@@ -27,24 +27,24 @@ Verify workspace prerequisites before writing code:
 
 ## Workflow
 
-1. **Database Schema & Migration (`apps/api/src/db/`)**
-   - Declare tables/columns in `snake_case` using `TIMESTAMPTZ` (UTC) and `deleted_at` for soft-deletable entities; export from `apps/api/src/db/schema/index.ts`.
+1. **Database Schema & Migration (`backend/src/db/`)**
+   - Declare tables/columns in `snake_case` using `TIMESTAMPTZ` (UTC) and `deleted_at` for soft-deletable entities; export from `backend/src/db/schema/index.ts`.
    - Generate and inspect the SQL migration using `.agents/skills/safe-migration/SKILL.md`.
 2. **Shared Contract First (`packages/shared/src/`)**
    - Define enums, `ErrorCode` entries, and pure Zod request/response schemas (zero NestJS/Drizzle/React imports) and re-export from `packages/shared/src/index.ts`.
-   - Rebuild `@spectrace/shared` before touching `apps/api` or `apps/web`.
-3. **Backend 3-Layer Module (`apps/api/src/modules/<feature>/`)**
+   - Rebuild `@spectrace/shared` before touching `backend/` or `frontend/`.
+3. **Backend 3-Layer Module (`backend/src/modules/<feature>/`)**
    - **Repository:** Accept optional `tx?: DbOrTx`; scope every query by `projectId` and `isNull(table.deletedAt)`.
    - **Service:** Wrap multi-table writes (plus `project_counters` & `AuditLogsService.record`) in `db.transaction()`; emit SSE events strictly AFTER commit.
-   - **Controller:** Mount under `projects/:projectId/<feature>`, apply `JwtAuthGuard`, `ProjectRoleGuard`, `@Roles(...)`, and `nestjs-zod` DTOs.
-4. **Frontend Feature Slice (`apps/web/src/features/<feature>/`)**
+   - **Controller:** Mount under `projects/:projectId/<feature>`, apply `JwtAuthGuard`, `ProjectRoleGuard`, `@Roles(...)`, `nestjs-zod` DTOs, and mandatory Swagger decorators (`@ApiTags`, `@ApiBearerAuth`, `@ApiOperation`, `@ApiResponse`) so `/api/docs` stays synchronized.
+4. **Frontend Feature Slice (`frontend/src/features/<feature>/`)**
    - Add `hooks/query-keys.ts`, `api/<feature>.api.ts`, `hooks/use-<feature>.ts` (cross-feature cache invalidation), and `components/` using Tailwind CSS variable tokens, `zodResolver`, and Loading/Empty/Error states.
    - Wire into a thin App Router `page.tsx` and register SSE invalidation handlers if the feature emits events.
    - For detailed layer contracts, read [references/layer-contracts.md](references/layer-contracts.md).
 
 ## Failure Modes & Recovery
 
-- **Cross-app import error (`apps/api` ↔ `apps/web`):** Move shared types/schemas into `packages/shared` and rebuild `@spectrace/shared`.
+- **Cross-app import error (`backend/` ↔ `frontend/`):** Move shared types/schemas into `packages/shared` and rebuild `@spectrace/shared`.
 - **Missing `@spectrace/shared` exports in IDE/build:** Run `pnpm --filter @spectrace/shared build` before running `api` or `web` typecheck.
 - **SSE emitted before DB commit:** Move `sseEventBus.emitToProject(...)` outside `await this.db.transaction(...)`.
 
@@ -62,6 +62,6 @@ Complete `.agents/skills/code-review/SKILL.md` before finishing.
 ## Output Format
 
 Report:
-1. **Files Created/Modified** across DB, `packages/shared`, `apps/api`, `apps/web`, and tests.
+1. **Files Created/Modified** across DB, `packages/shared`, `backend/`, `frontend/`, and tests.
 2. **Structure Validator Output** (`verify-feature-structure.mjs`).
 3. **Checks Executed** (`typecheck`, `lint`, `test` with observed pass/fail counts).

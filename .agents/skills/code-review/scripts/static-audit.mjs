@@ -6,7 +6,7 @@ import process from "node:process";
 function printHelp() {
   console.log(`Usage: node static-audit.mjs [target-dir]
 
-Scans TypeScript/TSX files in SpecTrace (apps/ and packages/) for static red flags across
+Scans TypeScript/TSX files in SpecTrace (backend/, frontend/, and packages/) for static red flags across
 architecture boundaries, security (XSS/secrets), concurrency, timezone, and SSE leaks.
 
 Options:
@@ -37,7 +37,7 @@ if (arg === "--help" || arg === "-h") {
 }
 
 const targetRoot = path.resolve(arg || process.cwd());
-const scanDirs = ["apps", "packages"].map((d) => path.join(targetRoot, d));
+const scanDirs = ["backend", "frontend", "packages"].map((d) => path.join(targetRoot, d));
 const files = scanDirs.flatMap((d) => walkCodeFiles(d));
 const findings = [];
 
@@ -50,11 +50,11 @@ for (const file of files) {
   lines.forEach((line, idx) => {
     const lineNum = idx + 1;
 
-    if (rel.startsWith("apps/api/") && /from\s+["'].*apps\/web|@spectrace\/web/.test(line)) {
-      findings.push({ severity: "P0", file: rel, line: lineNum, rule: "cross-app-import", message: "API imports from web workspace" });
+    if (rel.startsWith("backend/") && /from\s+["'].*frontend|@spectrace\/web/.test(line)) {
+      findings.push({ severity: "P0", file: rel, line: lineNum, rule: "cross-app-import", message: "Backend imports from frontend workspace" });
     }
-    if (rel.startsWith("apps/web/") && /from\s+["'].*apps\/api|@spectrace\/api|drizzle-orm/.test(line)) {
-      findings.push({ severity: "P0", file: rel, line: lineNum, rule: "cross-app-import", message: "Web imports from api or drizzle-orm" });
+    if (rel.startsWith("frontend/") && /from\s+["'].*backend|@spectrace\/api|drizzle-orm/.test(line)) {
+      findings.push({ severity: "P0", file: rel, line: lineNum, rule: "cross-app-import", message: "Frontend imports from backend or drizzle-orm" });
     }
     if (rel.startsWith("packages/shared/") && /from\s+["'](@nestjs|drizzle-orm|react|next)/.test(line)) {
       findings.push({ severity: "P0", file: rel, line: lineNum, rule: "shared-framework-dep", message: "Shared package imports framework dependency" });

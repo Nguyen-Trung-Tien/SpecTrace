@@ -34,6 +34,7 @@
   4. Refresh Token là chuỗi ngẫu nhiên mật mã học (64 bytes hex), thời hạn `7 ngày`, chỉ lưu bản băm `SHA-256` (`token_hash`) trong bảng `refresh_tokens` kèm `family_id` và `expires_at`. Giá trị gốc chỉ gửi về client qua cookie `spectrace_refresh` với thuộc tính `HttpOnly; Secure (production); SameSite=Lax; Path=/api/v1/auth`.
   5. **Refresh Token Rotation & Reuse Detection:** Mỗi lần gọi `POST /api/v1/auth/refresh`, token cũ bị đánh dấu `revoked_at = NOW()` và tạo token mới cùng `family_id`. Nếu một token đã bị thu hồi (`revoked_at IS NOT NULL`) được gửi lại lần nữa (nghi ngờ bị đánh cắp), hệ thống lập tức thu hồi **toàn bộ** token thuộc `family_id` đó và trả về `401 AUTH_TOKEN_REUSED`.
   6. Đăng nhập sai quá 5 lần trong 15 phút từ cùng một IP hoặc cùng email sẽ bị Rate Limiter chặn (`429 COMMON_RATE_LIMITED`).
+  7. **Quick Demo Login (RBAC Showcase Mode):** Khi biến môi trường `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true` (môi trường dev/demo; tắt ở production), màn hình `/login` hiển thị cụm nút **"Quick Login as Demo Admin / BA / QA / Dev"** tương ứng với các tài khoản seed (`admin@spectrace.dev`, `ba@spectrace.dev`, `qa@spectrace.dev`, `dev@spectrace.dev`) để trải nghiệm nhanh phân quyền RBAC. Khi biến này khác `true`, các nút Demo Login không được hiển thị.
 - **Tiêu chí Chấp nhận (Acceptance Criteria):**
   - **AC-01.1 (Đăng ký & Đăng nhập thành công):**
     - *Given* người dùng chưa có tài khoản với email `qa@spectrace.dev`.
@@ -47,6 +48,10 @@
     - *Given* Refresh Token T1 đã được xoay vòng sang T2.
     - *When* kẻ tấn công hoặc client gửi lại cookie chứa T1 tới `POST /api/v1/auth/refresh`.
     - *Then* hệ thống từ chối với HTTP `401` mã lỗi `AUTH_TOKEN_REUSED`, thu hồi toàn bộ các token đang hoạt động thuộc cùng `family_id` (bao gồm cả T2), và xóa cookie trên response.
+  - **AC-01.4 (Quick Login ở chế độ Demo RBAC):**
+    - *Given* Frontend chạy với `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true` và database đã chạy seed tài khoản mẫu.
+    - *When* người dùng nhấn nút **"Quick Login as Demo QA"** trên màn hình `/login`.
+    - *Then* hệ thống gọi `POST /api/v1/auth/login` với tài khoản `qa@spectrace.dev`, cấp JWT + cookie hợp lệ và điều hướng vào workspace với đúng quyền `QA`; khi `NEXT_PUBLIC_ENABLE_DEMO_LOGIN` không phải `true`, nút Quick Login hoàn toàn bị ẩn.
 
 ---
 
@@ -163,7 +168,7 @@
      - Trong cùng transaction: sinh mã `SPC-TR-XXX`, tạo bản ghi `test_runs` (`status = 'PLANNED'`), và với mỗi `testCaseId` tạo một bản ghi `test_results` với `status = 'UNTESTED'`, đồng thời chụp toàn bộ `{ code, title, preconditions, steps }` của Test Case tại thời điểm đó vào `test_case_snapshot` (JSONB).
   2. Nếu Test Case gốc bị sửa đổi hoặc xóa mềm sau khi Test Run đã tạo, `test_case_snapshot` trong `test_results` **vẫn giữ nguyên** để đảm bảo bằng chứng kiểm thử lịch sử chính xác.
   3. Khi QA bắt đầu thực thi bất kỳ Test Result nào, nếu Test Run đang ở `PLANNED`, hệ thống tự động chuyển Test Run sang `IN_PROGRESS` (`started_at = NOW()`).
-  4. QA ghi nhận kết quả từng bước (`step_results` JSONB: `Array<{ stepId: string, status: 'PASS'|'FAIL'|'BLOCKED'|'SKIPPED', actualResult?: string }>`) và trạng thái tổng của `test_result` (`PASS`, `FAIL`, `BLOCKED`, `SKIPPED`, `UNTESTED`), kèm `environment`, `actual_notes`, `executed_by`, `executed_at = NOW()`.
+  4. QA ghi nhận kết quả từng bước (`step_results` JSONB: `Array<{ stepId: string, status: 'PASS'|'FAIL'|'BLOCKED'|'SKIPPED', actualResult?: string }>`) và trạng thái tổng của `test_result` (`PASS`, `FAIL`, `BLOCKED`, `SKIPPED`, `UNTESTED`), kèm `environment`, `actual_notes`, `executed_by`, `executed_at = NOW()`, và đóng băng mảng các bước kiểm thử tại thời điểm chấm kết quả vào `steps_snapshot` (`JSONB`).
   5. Khi Test Run kết thúc (`COMPLETED` hoặc `ABORTED`), gán `completed_at = NOW()`. Không cho phép cập nhật kết quả khi Test Run đã `COMPLETED` hoặc `ABORTED` (trừ khi Admin/QA mở lại hoặc tạo Test Run mới; trong MVP khóa sửa đổi ở trạng thái `COMPLETED`/`ABORTED` và trả về `409 TR_ALREADY_CLOSED`).
 - **Tiêu chí Chấp nhận (Acceptance Criteria):**
   - **AC-06.1 (Đóng băng Snapshot khi tạo Test Run):**
@@ -173,7 +178,7 @@
   - **AC-06.2 (Chấm kết quả Test Result & Tự động chuyển trạng thái Run):**
     - *Given* `SPC-TR-001` đang ở trạng thái `PLANNED` và có 2 Test Result ở trạng thái `UNTESTED`.
     - *When* QA cập nhật Test Result thứ nhất sang `FAIL` kèm `stepResults` chỉ định bước 2 thất bại và `actualNotes: "HTTP 500 on checkout"`.
-    - *Then* `SPC-TR-001` tự động chuyển sang `IN_PROGRESS` (`started_at` được gán), Test Result lưu `status = 'FAIL'`, `executed_by`, `executed_at`, và `audit_logs` ghi nhận.
+    - *Then* `SPC-TR-001` tự động chuyển sang `IN_PROGRESS` (`started_at` được gán), Test Result lưu `status = 'FAIL'`, `executed_by`, `executed_at`, `steps_snapshot` đóng băng đúng các bước tại thời điểm chấm, và `audit_logs` ghi nhận.
   - **AC-06.3 (Khóa chỉnh sửa khi Test Run đã hoàn tất):**
     - *Given* `SPC-TR-001` đã được đóng với trạng thái `COMPLETED`.
     - *When* QA gửi request cập nhật trạng thái một Test Result thuộc `SPC-TR-001`.
@@ -247,16 +252,19 @@
 
 ---
 
-### FR-09: Nhật ký Kiểm toán (Audit Log) & Thông báo Thời gian thực (SSE)
+### FR-09: Nhật ký Kiểm toán (Audit Log), Thông báo Bền vững (Notifications) & SSE
 
-- **Mô tả:** Ghi nhận bất biến mọi sự kiện quan trọng trong hệ thống và đẩy thông báo thời gian thực tới các thành viên đang mở cùng Project qua Server-Sent Events (SSE).
+- **Mô tả:** Ghi nhận bất biến mọi sự kiện quan trọng trong hệ thống, lưu trữ lịch sử thông báo bền vững vào bảng `notifications` và đẩy thông báo thời gian thực tới các thành viên đang mở cùng Project qua Server-Sent Events (SSE).
 - **Quy tắc nghiệp vụ (Business Rules):**
-  1. **Audit Log:** Bảng `audit_logs` chỉ cho phép `INSERT` ở tầng ứng dụng (không cung cấp endpoint `PUT`/`PATCH`/`DELETE`). Mỗi bản ghi lưu: `project_id` (nullable với sự kiện cấp user như `LOGIN`), `actor_id`, `entity_type`, `entity_id`, `entity_code`, `action`, `diff_json` (JSONB chứa `before`/`after` hoặc metadata tác động), `ip_address`, `user_agent`, `created_at` (UTC `TIMESTAMPTZ`).
+  1. **Audit Log:** Bảng `audit_logs` chỉ cho phép `INSERT` ở tầng ứng dụng (không cung cấp endpoint `PUT`/`PATCH`/`DELETE`). Mỗi bản ghi lưu: `project_id` (nullable với sự kiện cấp user như `LOGIN`), `actor_id` (`ON DELETE SET NULL` để giữ lịch sử khi xóa user), `entity_type`, `entity_id`, `entity_code`, `action`, `diff_json` (JSONB chứa `before`/`after` hoặc metadata tác động), `ip_address`, `user_agent`, `created_at` (UTC `TIMESTAMPTZ`).
   2. **SSE Stream (`GET /api/v1/projects/:projectId/events`):**
      - Yêu cầu xác thực hợp lệ và quyền thành viên Project (`VIEWER` trở lên). Vì trình duyệt `EventSource` chuẩn không gửi được header `Authorization`, sử dụng `@microsoft/fetch-event-source` (hoặc `fetch` stream) ở Frontend để truyền `Authorization: Bearer <accessToken>` sạch sẽ, không đưa JWT lên URL query string.
      - Các loại sự kiện phát hành: `requirement.updated_impact`, `testcase.reviewed`, `testrun.updated`, `bug.created`, `bug.status_changed`, `member.updated`.
      - Server gửi comment heartbeat `: keep-alive\n\n` mỗi 25 giây để giữ kết nối qua Nginx/Load Balancer.
      - Khi client ngắt kết nối (`req.raw.on('close')`), server lập tức hủy subscription, clear timer heartbeat và giảm bộ đếm kết nối của user.
+  3. **Persistent Notifications & Trạng thái Đã đọc (`notifications`):**
+     - **Ghi DB trước → Bắn SSE sau:** Mọi sự kiện cần thông báo cho người dùng phải được ghi vào bảng `notifications` (`user_id`, `project_id`, `type`, `title`, `link`, `is_read = false`) trước khi phát SSE sau khi transaction commit, đảm bảo người dùng offline không bị mất thông báo khi đăng nhập lại.
+     - Người dùng có thể xem danh sách thông báo kèm số lượng chưa đọc (`unreadCount`), đánh dấu đã đọc từng thông báo (`PATCH /api/notifications/:id/read`) hoặc đánh dấu tất cả đã đọc (`PATCH /api/notifications/read-all`).
 - **Tiêu chí Chấp nhận (Acceptance Criteria):**
   - **AC-09.1 (Nhận thông báo Impact Realtime qua SSE):**
     - *Given* QA đang mở trang Test Cases của Project `SPC` với kết nối SSE đang hoạt động.
@@ -266,6 +274,10 @@
     - *Given* có 5 client đang kết nối SSE vào Project `SPC`.
     - *When* 3 client đóng tab trình duyệt.
     - *Then* bộ đếm subscriber của Project `SPC` trên server giảm ngay lập tức xuống còn 2, toàn bộ `setInterval` heartbeat của 3 kết nối đã đóng được `clearInterval`, không phát sinh lỗi ghi stream trên socket đã đóng.
+  - **AC-09.3 (Lưu lịch sử thông báo cho User Offline & Đánh dấu Đã đọc):**
+    - *Given* QA đang offline khi BA cập nhật `SPC-REQ-001` làm phát sinh Impact `NEEDS_REVIEW`.
+    - *When* QA đăng nhập lại và mở chuông thông báo (`GET /api/notifications`), sau đó bấm đánh dấu đã đọc (`PATCH /api/notifications/:id/read`).
+    - *Then* thông báo vẫn hiển thị đầy đủ trong danh sách với `is_read = false` (kèm `unreadCount`), và sau khi đánh dấu đã đọc thì `is_read` chuyển thành `true` và `unreadCount` giảm đi 1.
 
 ---
 
@@ -296,6 +308,7 @@
 - Tuân thủ WCAG 2.1 Level AA về độ tương phản màu sắc ở cả Dark Mode và Light Mode.
 - Hỗ trợ điều hướng bàn phím đầy đủ: `Ctrl+K` / `Cmd+K` mở Command Palette, `Esc` đóng Slide-over Drawer/Modal, focus ring rõ ràng (`2px solid var(--accent)`).
 
-### NFR-06: Khả năng Quan sát (Observability)
+### NFR-06: Khả năng Quan sát & Healthcheck (Observability & Healthcheck)
 - Toàn bộ request API gắn `X-Request-Id` (UUID) và log ra stdout dạng JSON có cấu trúc qua `nestjs-pino`.
 - Tự động che giấu (redact) các trường nhạy cảm (`password`, `passwordHash`, `authorization`, `cookie`, `refreshToken`, `accessToken`) trong mọi bản ghi log.
+- **Health Check (`GET /api/health`):** Backend cung cấp endpoint công khai `GET /api/health` kiểm tra trạng thái ứng dụng và kết nối PostgreSQL (`SELECT 1`), trả về `200 OK` (khi DB sẵn sàng) hoặc `503 Service Unavailable` (khi mất kết nối DB). Endpoint này được dùng làm `healthcheck` trong `docker/docker-compose.yml` để đảm bảo `frontend` chỉ khởi chạy khi `backend` đã sẵn sàng.

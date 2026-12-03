@@ -17,10 +17,10 @@ Use this reference when wiring a vertical feature slice across SpecTrace's 4 lay
 | Layer | Allowed Imports | Forbidden | Required Outputs |
 | :--- | :--- | :--- | :--- |
 | **`packages/shared`** | `zod` only | `@nestjs/*`, `drizzle-orm`, `react`, `next`, Node `fs`/`crypto` | Enums, `ErrorCode`, Zod schemas, inferred DTO types, `formatEntityCode` |
-| **`apps/api` Repository** | `drizzle-orm`, `db/schema`, `@spectrace/shared` | Business branching, HTTP req/res, calling other modules' repositories | `findById(projectId, id, tx?)`, `list(projectId, query)`, `create(..., tx)`, `softDelete(projectId, id, tx)` |
-| **`apps/api` Service** | Own Repository, exported Services (`AuditLogsService`, `ProjectCountersService`, `SseEventBus`), `@spectrace/shared` | Direct `req`/`res` access, calling `sseEventBus` inside `db.transaction` | Business validation, Optimistic Locking checks, `db.transaction()`, post-commit SSE emission |
-| **`apps/api` Controller** | Own Service, `common/guards`, `nestjs-zod`, `@spectrace/shared` | Drizzle `db` queries, transactions, manual error envelopes | `@Controller("projects/:projectId/<feature>")`, `@UseGuards(JwtAuthGuard, ProjectRoleGuard)`, `@Roles(...)` |
-| **`apps/web` Feature** | `@spectrace/shared`, `@/lib/api-client`, `@/components/ui` | Importing `apps/api`, hardcoded hex colors, `localStorage` token reads | `hooks/query-keys.ts`, `api/*.api.ts`, `hooks/use-*.ts`, `components/*` |
+| **`backend/` Repository** | `drizzle-orm`, `db/schema`, `@spectrace/shared` | Business branching, HTTP req/res, calling other modules' repositories | `findById(projectId, id, tx?)`, `list(projectId, query)`, `create(..., tx)`, `softDelete(projectId, id, tx)` |
+| **`backend/` Service** | Own Repository, exported Services (`AuditLogsService`, `ProjectCountersService`, `SseEventBus`), `@spectrace/shared` | Direct `req`/`res` access, calling `sseEventBus` inside `db.transaction` | Business validation, Optimistic Locking checks, `db.transaction()`, post-commit SSE emission |
+| **`backend/` Controller** | Own Service, `common/guards`, `nestjs-zod`, `@spectrace/shared` | Drizzle `db` queries, transactions, manual error envelopes | `@Controller("projects/:projectId/<feature>")`, `@UseGuards(JwtAuthGuard, ProjectRoleGuard)`, `@Roles(...)` |
+| **`frontend/` Feature** | `@spectrace/shared`, `@/lib/api-client`, `@/components/ui` | Importing `backend/`, hardcoded hex colors, `localStorage` token reads | `hooks/query-keys.ts`, `api/*.api.ts`, `hooks/use-*.ts`, `components/*` |
 
 ---
 
@@ -35,7 +35,7 @@ Use this reference when wiring a vertical feature slice across SpecTrace's 4 lay
 
 ## 3. Cross-Feature TanStack Query Invalidation Matrix
 
-When a mutation succeeds in `apps/web`, invalidate every affected feature cache using its Query Key Factory:
+When a mutation succeeds in `frontend/`, invalidate every affected feature cache using its Query Key Factory:
 
 | Mutation Trigger | Query Key Families to Invalidate |
 | :--- | :--- |
@@ -50,7 +50,7 @@ When a mutation succeeds in `apps/web`, invalidate every affected feature cache 
 
 ## 4. SSE Event to Query Key Mapping
 
-Register every SSE event emitted by `apps/api` in the global frontend SSE subscriber:
+Register every SSE event emitted by `backend/` in the global frontend SSE subscriber:
 
 | SSE Event Name | Query Keys Invalidated | User Toast Behavior |
 | :--- | :--- | :--- |

@@ -25,10 +25,10 @@ SpecTrace là hệ thống quản lý vòng đời kiểm thử chạy trên **P
 
 ## 2. Quyết định (Decision)
 
-Lựa chọn **Drizzle ORM** kết hợp **Drizzle Kit** làm tầng truy cập dữ liệu duy nhất cho `apps/api` trên PostgreSQL 16+.
+Lựa chọn **Drizzle ORM** kết hợp **Drizzle Kit** làm tầng truy cập dữ liệu duy nhất cho `backend/` trên PostgreSQL 16+.
 
 Cụ thể:
-- Định nghĩa toàn bộ bảng, enum, partial unique index và composite index bằng TypeScript trong `apps/api/src/db/schema/*.ts`.
+- Định nghĩa toàn bộ bảng, enum, partial unique index và composite index bằng TypeScript trong `backend/src/db/schema/*.ts`.
 - Mọi thao tác ghi đa bảng bắt buộc dùng `await db.transaction(async (tx) => { ... })`.
 - Các truy vấn tổng hợp Dashboard / RTM dùng trực tiếp query builder của Drizzle (`sql` tagged template có parameterized binding khi cần `DISTINCT ON` hoặc `FILTER`), kết hợp kiểu `$type<T>()` cho cột JSONB.
 

@@ -21,9 +21,11 @@ This file is the mandatory entry point for all AI coding agents working on **Spe
 - **Operations (`docs/04-operations/`):** `implementation-plan.md`, `local-setup.md`, `deployment-runbook.md`.
 
 ### Monorepo Workspaces (Implementation Targets)
-- `packages/shared` (`@spectrace/shared`) — Zod schemas, inferred DTO types, enums, error codes, entity code formatters.
-- `apps/api` (`@spectrace/api`) — NestJS (Fastify adapter), Drizzle ORM, PostgreSQL 16+, `nestjs-zod`, Argon2id, JWT, Pino, SSE.
-- `apps/web` (`@spectrace/web`) — Next.js App Router, React 19, Tailwind CSS v4, shadcn/ui, TanStack Query v5, TanStack Table v8, Zustand, dnd-kit, Recharts.
+- `backend/` (`@spectrace/api`) — NestJS (Fastify adapter), Drizzle ORM, PostgreSQL 16+, `nestjs-zod`, `@nestjs/swagger` (`/api/docs`), `GET /api/health`, Argon2id, JWT, Pino, SSE.
+- `frontend/` (`@spectrace/web`) — Next.js App Router, React 19, Tailwind CSS v4, shadcn/ui, TanStack Query v5, TanStack Table v8, Zustand, dnd-kit, Recharts.
+- `packages/shared/` (`@spectrace/shared`) — Zod schemas, inferred DTO types, enums, error codes, entity code formatters.
+- `packages/config-typescript/` — Shared TypeScript configurations (`tsconfig` presets).
+- `docker/` — Dockerfiles and containerization configs.
 
 ### Agent Rules, Skills & Workflows (`.agents/`)
 - **Rules (Always Enforce):** `.agents/rules/01-architecture.md` through `05-security-and-errors.md`.

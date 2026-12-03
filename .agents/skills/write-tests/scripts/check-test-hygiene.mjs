@@ -39,7 +39,7 @@ if (arg === "--help" || arg === "-h") {
 }
 
 const targetRoot = path.resolve(arg || process.cwd());
-const scanDirs = ["apps", "packages"].map((d) => path.join(targetRoot, d));
+const scanDirs = ["backend", "frontend", "packages"].map((d) => path.join(targetRoot, d));
 const files = scanDirs.flatMap((d) => walkTests(d));
 const violations = [];
 

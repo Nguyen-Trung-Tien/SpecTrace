@@ -1,6 +1,6 @@
 ---
 name: safe-migration
-description: Generate, audit, and apply Drizzle ORM PostgreSQL migrations safely without data loss, lock timeouts, or schema drift. Use when modifying apps/api/src/db/schema/ or generating SQL migrations. Not for application query logic (use scaffold-feature).
+description: Generate, audit, and apply Drizzle ORM PostgreSQL migrations safely without data loss, lock timeouts, or schema drift. Use when modifying backend/src/db/schema/ or generating SQL migrations. Not for application query logic (use scaffold-feature).
 ---
 
 # Safe Migration
@@ -18,7 +18,7 @@ Protect PostgreSQL 16+ schema evolution in SpecTrace using versioned Drizzle SQL
 
 ## State Check Before Starting
 
-1. Confirm `apps/api/src/db/schema/` matches conventions in `.agents/rules/04-database-drizzle.md` (`snake_case`, `TIMESTAMPTZ` UTC, `WHERE deleted_at IS NULL` partial unique indexes).
+1. Confirm `backend/src/db/schema/` matches conventions in `.agents/rules/04-database-drizzle.md` (`snake_case`, `TIMESTAMPTZ` UTC, `WHERE deleted_at IS NULL` partial unique indexes).
 2. Confirm no previously applied migration files (`0000_*.sql`) were edited directly.
 
 ## Workflow
@@ -31,7 +31,7 @@ Protect PostgreSQL 16+ schema evolution in SpecTrace using versioned Drizzle SQL
    NEVER run `drizzle-kit push` against Staging or Production.
 3. **Run Automated SQL Safety Audit:**
    ```bash
-   node .agents/skills/safe-migration/scripts/audit-migration-sql.mjs apps/api/src/db/migrations
+   node .agents/skills/safe-migration/scripts/audit-migration-sql.mjs backend/src/db/migrations
    ```
    - Inspect every `ERROR` (such as `DROP COLUMN`, `DROP TABLE`, bare `TIMESTAMP`, `NOT NULL` without `DEFAULT`) and every `WARN` (missing `WHERE deleted_at IS NULL` on soft-deletable unique indexes).
    - For Expand-and-Contract recipes when renaming or removing columns, read [references/postgres-lock-and-expand-contract.md](references/postgres-lock-and-expand-contract.md).

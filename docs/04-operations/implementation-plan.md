@@ -29,14 +29,15 @@ Nguyên tắc thực thi: Mỗi Phase kết thúc bằng một **Definition of D
 | :--- | :--- | :--- | :--- |
 | **P0-01** | Khởi tạo `pnpm-workspace.yaml`, `turbo.json`, root `tsconfig.base.json`, `biome.json` (lint + format) và `husky` pre-commit hook (`lint-staged`, `typecheck`). | - | Monorepo |
 | **P0-02** | Thiết lập `packages/shared`: cấu hình build (`tsup` hoặc `tsc`), khai báo toàn bộ Canonical Enums (`project_role`, `requirement_status`, `test_case_status`, `test_run_status`, `test_result_status`, `bug_severity`, `bug_status`, `audit_action`), `ErrorCode` constants và helper format mã thực thể (`formatEntityCode`). | P0-01 | Shared |
-| **P0-03** | Thiết lập `docker-compose.yml` cho PostgreSQL 16 (UTC timezone, healthcheck) và cấu hình `apps/api` NestJS với Fastify adapter (`@fastify/cookie`, `@fastify/helmet`, `@fastify/cors`), `nestjs-pino` (kèm redaction), `@nestjs/throttler`, `ZodValidationPipe`, `GlobalExceptionFilter`, `ResponseTransformInterceptor` và `/health/live`, `/health/ready`. | P0-01, P0-02 | API |
-| **P0-04** | Khai báo toàn bộ 13 bảng & 11 enums trong `apps/api/src/db/schema/*.ts` bằng Drizzle ORM (bao gồm `TIMESTAMPTZ`, `deleted_at`, Partial Unique Indexes, Composite Indexes) và sinh initial SQL migration (`0000_init.sql`). | P0-02, P0-03 | DB |
-| **P0-05** | Thiết lập `apps/web` Next.js (App Router, React 19, TypeScript, Tailwind CSS v4, `shadcn/ui`, `Inter` + `JetBrains Mono`), cài đặt CSS Variables cho Dark Mode (mặc định) & Light Mode, TanStack Query Provider, Zustand UI store và khung App Shell (Sidebar + Topbar + Theme Toggle). | P0-01, P0-02 | Web |
+| **P0-03** | Thiết lập `docker/docker-compose.yml` cho PostgreSQL 16 (UTC timezone, healthcheck) và cấu hình `backend/` NestJS với Fastify adapter (`@fastify/cookie`, `@fastify/helmet`, `@fastify/cors`), `nestjs-pino` (kèm redaction), `@nestjs/throttler`, `ZodValidationPipe`, `GlobalExceptionFilter`, `ResponseTransformInterceptor`, **OpenAPI/Swagger** (`@nestjs/swagger` + `patchNestJsSwagger()` từ `nestjs-zod` phục vụ tại `/api/docs` ở môi trường `development`/`staging`), và **Health Check** (`GET /api/health` kiểm tra app + `SELECT 1` PostgreSQL, dùng làm `healthcheck` để `frontend` chỉ start khi `backend` sẵn sàng, cùng `/health/live`, `/health/ready`). | P0-01, P0-02 | API |
+| **P0-04** | Khai báo toàn bộ 13 bảng & 11 enums trong `backend/src/db/schema/*.ts` bằng Drizzle ORM (bao gồm `TIMESTAMPTZ`, `deleted_at`, Partial Unique Indexes, Composite Indexes) và sinh initial SQL migration (`0000_init.sql`). | P0-02, P0-03 | DB |
+| **P0-05** | Thiết lập `frontend/` Next.js (App Router, React 19, TypeScript, Tailwind CSS v4, `shadcn/ui`, `Inter` + `JetBrains Mono`), cài đặt CSS Variables cho Dark Mode (mặc định) & Light Mode, TanStack Query Provider, Zustand UI store và khung App Shell (Sidebar + Topbar + Theme Toggle). | P0-01, P0-02 | Web |
+| **P0-06** | Thiết lập CI Pipeline cơ bản tại `.github/workflows/ci.yml` tự động chạy trên mỗi `push` / `pull_request` vào nhánh `main`: `pnpm install --frozen-lockfile` → `pnpm lint` → `pnpm typecheck` → `pnpm test` → `pnpm build`. | P0-01 | Ops/CI |
 
 **Definition of Done (DoD) — Phase 0:**
-- [ ] `pnpm install`, `pnpm build`, `pnpm typecheck`, `pnpm lint` chạy thành công không lỗi trên toàn Monorepo.
-- [ ] `docker compose up -d` khởi động PostgreSQL 16 thành công; `pnpm db:migrate` áp dụng schema 13 bảng sạch sẽ.
-- [ ] `GET /api/v1/health/ready` trả về `200 OK` xác nhận kết nối DB; `apps/web` render App Shell chuyển đổi mượt Dark/Light Mode.
+- [ ] `pnpm install`, `pnpm build`, `pnpm typecheck`, `pnpm lint` chạy thành công không lỗi trên toàn Monorepo; `.github/workflows/ci.yml` xanh trên PR/push `main`.
+- [ ] `docker compose -f docker/docker-compose.yml up -d` khởi động PostgreSQL 16 thành công; `pnpm db:migrate` áp dụng schema 13 bảng sạch sẽ.
+- [ ] `GET /api/health` trả về `200 OK` xác nhận kết nối DB (`SELECT 1`), `GET /api/docs` hiển thị Swagger UI từ Zod schemas ở `development`, và `frontend/` chỉ khởi chạy sau khi `backend` healthy.
 
 ---
 
@@ -46,11 +47,11 @@ Nguyên tắc thực thi: Mỗi Phase kết thúc bằng một **Definition of D
 | Mã Task | Công việc chi tiết | Phụ thuộc | Tầng |
 | :--- | :--- | :--- | :--- |
 | **P1-01** | Thêm Zod schemas cho Auth (`RegisterSchema`, `LoginSchema`, `UserResponseSchema`) và Projects/Members (`CreateProjectSchema`, `InviteMemberSchema`, `UpdateMemberRoleSchema`) vào `packages/shared`. | Phase 0 | Shared |
-| **P1-02** | Triển khai `AuthModule` (`apps/api`): Argon2id password hashing, JWT Access Token (15m), Refresh Token Rotation + Reuse Detection (`SHA-256` trong `refresh_tokens` với `family_id`), `HttpOnly` cookie, Rate Limiting riêng cho `/auth/*`, và ghi `audit_logs` `LOGIN`. | P1-01 | API |
+| **P1-02** | Triển khai `AuthModule` (`backend/`): Argon2id password hashing, JWT Access Token (15m), Refresh Token Rotation + Reuse Detection (`SHA-256` trong `refresh_tokens` với `family_id`), `HttpOnly` cookie, Rate Limiting riêng cho `/auth/*`, và ghi `audit_logs` `LOGIN`. | P1-01 | API |
 | **P1-03** | Triển khai `JwtAuthGuard` và `ProjectRoleGuard` (kiểm tra membership trong `project_members`, kiểm tra `@Roles(...)`, trả `403 PROJECT_ACCESS_DENIED` / `PROJECT_FORBIDDEN_ROLE`). | P1-02 | API |
 | **P1-04** | Triển khai `ProjectsModule` & `ProjectCountersService`: CRUD Project (gán creator làm `ADMIN` trong 1 transaction), CRUD Members (chặn mất `ADMIN` cuối → `409 PROJECT_LAST_ADMIN`), và hàm `nextCode(tx, projectId, entityType)` dùng atomic `ON CONFLICT DO UPDATE`. | P1-03 | API |
-| **P1-05** | Viết script `seed.ts` tạo sẵn 5 tài khoản mẫu (`ADMIN`, `BA`, `QA`, `DEV`, `VIEWER`) và Project mẫu `SPC` để phục vụ phát triển & kiểm thử. | P1-04 | DB/API |
-| **P1-06** | Triển khai giao diện Web Auth (`/login`, `/register`), fetch wrapper tự động refresh token khi nhận `401 AUTH_TOKEN_EXPIRED`, trang danh sách Project, Project Switcher trên Topbar và trang `Settings -> Members` (quản lý vai trò theo RBAC). | P1-02, P1-04 | Web |
+| **P1-05** | Viết script seed thực tế tại `backend/src/database/seeds/seed.ts`: tạo 5 tài khoản mẫu (`ADMIN`, `BA`, `QA`, `DEV`, `VIEWER`) và 1 Project mẫu **`SPC`** kèm sẵn **10 Requirement**, **20 Test Case** (có sẵn vài cái ở trạng thái `NEEDS_REVIEW`), **2 Test Run** và **5 Bug** trải đều các trạng thái Kanban. | P1-04 | DB/API |
+| **P1-06** | Triển khai giao diện Web Auth (`/login`, `/register`) kèm cụm nút **"Quick Login as Demo Admin / BA / QA / Dev"** (chỉ hiển thị khi `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=true`), fetch wrapper tự động refresh token khi nhận `401 AUTH_TOKEN_EXPIRED`, trang danh sách Project, Project Switcher trên Topbar và trang `Settings -> Members` (quản lý vai trò theo RBAC). | P1-02, P1-04 | Web |
 | **P1-07** | Viết Integration Tests (Vitest + Supertest) cho: Refresh Token Rotation & Reuse Detection, ProjectRoleGuard (5 vai trò + cross-project IDOR), Last-Admin protection, và Concurrency test 20+ calls vào `project_counters`. | P1-04 | Tests |
 
 **Definition of Done (DoD) — Phase 1:**
@@ -108,9 +109,10 @@ Nguyên tắc thực thi: Mỗi Phase kết thúc bằng một **Definition of D
 | **P4-04** | Triển khai trang Project Dashboard (KPI Cards + biểu đồ Recharts), trang Audit Logs Viewer (bộ lọc theo entity/action/actor) và Global Command Palette (`Ctrl+K` nhảy nhanh tới mã `SPC-*` hoặc tạo mới thực thể). | P4-02, P4-03 | Web |
 | **P4-05** | Viết bộ kiểm thử **Playwright E2E** cho 3 luồng xương sống: (1) Login & RBAC guard, (2) BA sửa Requirement → QA nhận SSE Toast & Badge `NEEDS_REVIEW` → Review Ready, (3) QA chạy Test Run `FAIL` → Tạo Bug 1-Click → DEV Fix → QA Verify & Close + kiểm tra RTM. | P4-03, P4-04 | Tests |
 | **P4-06** | Viết Unit Test kiểm tra rò rỉ bộ nhớ SSE (connect/disconnect 100 lần, xác minh 0 timer/listener treo), tạo `Dockerfile.api`, `Dockerfile.web` (multi-stage `turbo prune`) và kiểm tra chạy thử bản production build cục bộ. | P4-01, P4-05 | Ops/Tests |
+| **P4-07** | Hoàn thiện file `README.md` gốc: giới thiệu kiến trúc tổng thể, sơ đồ luồng `Requirement -> Test Case -> Test Run -> Bug`, lệnh khởi chạy 1 bước bằng Docker (`docker compose -f docker/docker-compose.yml up -d`), URL dịch vụ (`/api/docs`, `/api/health`) và bảng tài khoản Demo RBAC. | P4-06 | Docs |
 
 **Definition of Done (DoD) — Phase 4 (Release v1.0 Ready):**
 - [ ] Toàn bộ Unit Tests, Integration Tests, và Playwright E2E Tests đều PASS 100%.
-- [ ] Không có lỗi TypeScript, Biome lint, hoặc rò rỉ SSE memory sau stress test ngắt kết nối.
+- [ ] Không có lỗi TypeScript, Biome lint, hoặc rò rỉ SSE memory sau stress test ngắt kết nối; `.github/workflows/ci.yml` xanh toàn bộ.
 - [ ] Benchmark API đạt P95 < 200ms (CRUD) và < 400ms (RTM/Dashboard) trên dữ liệu seed quy mô chuẩn.
-- [ ] Docker multi-stage build thành công và chạy được qua quy trình trong [deployment-runbook.md](file:///d:/Tools/SpecTrace/docs/04-operations/deployment-runbook.md).
+- [ ] Docker multi-stage build thành công, `frontend` chờ `backend` healthy qua `GET /api/health`, chạy được qua quy trình trong [deployment-runbook.md](file:///d:/Tools/SpecTrace/docs/04-operations/deployment-runbook.md) và `README.md` gốc đầy đủ hướng dẫn 1 bước.

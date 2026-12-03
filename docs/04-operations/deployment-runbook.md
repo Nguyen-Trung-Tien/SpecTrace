@@ -18,11 +18,13 @@ flowchart LR
 ```
 
 ### Quy tắc Bảo mật & Tối ưu Image
-1. **Base Image:** `node:22-alpine` cho cả `apps/api` và `apps/web`.
+1. **Base Image:** `node:22-alpine` cho cả `backend/` và `frontend/`.
 2. **Non-root User:** Bắt buộc tạo và chạy dưới user `nodejs` (UID `1001`), tuyệt đối không chạy container bằng `root`.
 3. **Next.js Standalone Output:** Bật `output: 'standalone'` trong `next.config.ts` để `Dockerfile.web` chỉ copy `.next/standalone`, `.next/static`, và `public` (~120–150MB).
-4. **Migration Runner Image hoặc Job:** Đóng gói thư mục `apps/api/src/db/migrations` và script runner Drizzle (`migrate.ts`) thành một command riêng chạy trước khi rolling update API server.
+4. **Migration Runner Image hoặc Job:** Đóng gói thư mục `backend/src/db/migrations` và script runner Drizzle (`migrate.ts`) thành một command riêng chạy trước khi rolling update API server.
 5. **HTTP/2 & Proxy Buffering cho SSE:** Trên Reverse Proxy (Nginx / Envoy / ALB) đứng trước API, **bắt buộc tắt response buffering** riêng cho route `/api/v1/projects/*/events` (`X-Accel-Buffering: no`, `proxy_buffering off`, `proxy_read_timeout 3600s`) để sự kiện SSE đẩy xuống trình duyệt tức thì không bị kẹt trong buffer.
+6. **An toàn Production Flags:** Trên `production`, bắt buộc tắt Swagger UI (`/api/docs` chỉ bật ở `development`/`staging` hoặc đặt sau lớp bảo vệ riêng) và đặt `NEXT_PUBLIC_ENABLE_DEMO_LOGIN=false` để ẩn toàn bộ nút Quick Demo Login.
+7. **CI Quality Gate (`.github/workflows/ci.yml`):** Mọi thay đổi trước khi merge vào `main` và build image deploy phải vượt qua pipeline GitHub Actions: `pnpm install --frozen-lockfile` → `pnpm lint` → `pnpm typecheck` → `pnpm test` → `pnpm build`.
 
 ---
 
@@ -58,7 +60,7 @@ Tuyệt đối **không** chạy `drizzle-kit push` trên Staging/Production và
 
 ### Kịch bản A: Lỗi Ứng dụng (API/Web Bug sau khi deploy, DB Migration tương thích ngược)
 1. Giữ nguyên schema DB mới (vì đã tuân thủ Expand-and-Contract nên code cũ N-1 vẫn chạy bình thường).
-2. Rollback tag Docker image của `apps/web` và `apps/api` về phiên bản ổn định liền trước (`v_prev`).
+2. Rollback tag Docker image của `frontend/` và `backend/` về phiên bản ổn định liền trước (`v_prev`).
 3. Xác minh `/api/v1/health/ready` xanh và tỷ lệ lỗi HTTP 5xx trở về `0%`.
 
 ### Kịch bản B: Lỗi Nghiêm trọng từ Migration hoặc Hỏng Dữ liệu
@@ -73,6 +75,7 @@ Tuyệt đối **không** chạy `drizzle-kit push` trên Staging/Production và
 ### 4.1. Health Check Endpoints
 | Endpoint | Mục đích | Điều kiện `200 OK` | Điều kiện `503 Service Unavailable` |
 | :--- | :--- | :--- | :--- |
+| `GET /api/health` | Docker Compose & General Health Check (`backend` ↔ `frontend`) | App đang chạy và `SELECT 1` PostgreSQL thành công (`200 OK`) | Mất kết nối PostgreSQL hoặc đang shutdown (`503 Service Unavailable`) |
 | `GET /api/v1/health/live` | Liveness Probe (K8s/Docker) | Event loop Node.js phản hồi bình thường | Process treo hoặc đang shutdown |
 | `GET /api/v1/health/ready` | Readiness Probe (Load Balancer) | Thực thi `SELECT 1` tới PostgreSQL thành công trong `< 1000ms` | Mất kết nối PostgreSQL hoặc đang trong quá trình `SIGINT`/`SIGTERM` Graceful Shutdown |
 

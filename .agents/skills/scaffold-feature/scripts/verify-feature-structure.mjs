@@ -7,7 +7,7 @@ function printHelp() {
   console.log(`Usage: node verify-feature-structure.mjs <feature-slug> [--root <repo-root>]
 
 Validates that a SpecTrace vertical feature slice follows standard Monorepo boundaries
-across packages/shared, apps/api/src/modules/<feature>, and apps/web/src/features/<feature>.
+across packages/shared, backend/src/modules/<feature>, and frontend/src/features/<feature>.
 
 Options:
   --root <path>   Repository root directory (defaults to current working directory)
@@ -73,12 +73,12 @@ const checks = [
     path: path.join(root, "packages", "shared", "src", "schemas", `${feature}.schema.ts`),
     altPath: path.join(root, "packages", "shared", "src", "schemas", `${singular}.schema.ts`),
   },
-  { layer: "api", path: path.join(root, "apps", "api", "src", "modules", feature, `${feature}.module.ts`) },
-  { layer: "api", path: path.join(root, "apps", "api", "src", "modules", feature, `${feature}.controller.ts`) },
-  { layer: "api", path: path.join(root, "apps", "api", "src", "modules", feature, `${feature}.service.ts`) },
-  { layer: "api", path: path.join(root, "apps", "api", "src", "modules", feature, `${feature}.repository.ts`) },
-  { layer: "web", path: path.join(root, "apps", "web", "src", "features", feature, "hooks", "query-keys.ts") },
-  { layer: "web", path: path.join(root, "apps", "web", "src", "features", feature, "api", `${feature}.api.ts`) },
+  { layer: "api", path: path.join(root, "backend", "src", "modules", feature, `${feature}.module.ts`) },
+  { layer: "api", path: path.join(root, "backend", "src", "modules", feature, `${feature}.controller.ts`) },
+  { layer: "api", path: path.join(root, "backend", "src", "modules", feature, `${feature}.service.ts`) },
+  { layer: "api", path: path.join(root, "backend", "src", "modules", feature, `${feature}.repository.ts`) },
+  { layer: "web", path: path.join(root, "frontend", "src", "features", feature, "hooks", "query-keys.ts") },
+  { layer: "web", path: path.join(root, "frontend", "src", "features", feature, "api", `${feature}.api.ts`) },
 ];
 
 const missing = [];
@@ -95,19 +95,19 @@ for (const item of checks) {
 }
 
 const boundaryViolations = [];
-const apiFiles = walkFiles(path.join(root, "apps", "api", "src", "modules", feature));
+const apiFiles = walkFiles(path.join(root, "backend", "src", "modules", feature));
 for (const file of apiFiles) {
   const content = fs.readFileSync(file, "utf8");
-  if (/from\s+["'].*apps\/web|@spectrace\/web/.test(content)) {
-    boundaryViolations.push({ file: path.relative(root, file), issue: "API imports from web workspace" });
+  if (/from\s+["'].*frontend|@spectrace\/web/.test(content)) {
+    boundaryViolations.push({ file: path.relative(root, file), issue: "Backend imports from frontend workspace" });
   }
 }
 
-const webFiles = walkFiles(path.join(root, "apps", "web", "src", "features", feature));
+const webFiles = walkFiles(path.join(root, "frontend", "src", "features", feature));
 for (const file of webFiles) {
   const content = fs.readFileSync(file, "utf8");
-  if (/from\s+["'].*apps\/api|@spectrace\/api|drizzle-orm/.test(content)) {
-    boundaryViolations.push({ file: path.relative(root, file), issue: "Web imports from api/drizzle" });
+  if (/from\s+["'].*backend|@spectrace\/api|drizzle-orm/.test(content)) {
+    boundaryViolations.push({ file: path.relative(root, file), issue: "Frontend imports from backend/drizzle" });
   }
 }
 

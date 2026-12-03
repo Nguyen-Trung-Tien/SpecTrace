@@ -19,7 +19,7 @@ export type Create<Feature>Input = z.infer<typeof Create<Feature>Schema>;
 
 ---
 
-## 2. Drizzle Repository Template (`apps/api/src/modules/<feature>/<feature>.repository.ts`)
+## 2. Drizzle Repository Template (`backend/src/modules/<feature>/<feature>.repository.ts`)
 
 ```ts
 import { and, desc, eq, isNull } from "drizzle-orm";
@@ -52,7 +52,7 @@ export class <Feature>Repository {
 
 ---
 
-## 3. Frontend Query Key Factory (`apps/web/src/features/<feature>/hooks/query-keys.ts`)
+## 3. Frontend Query Key Factory (`frontend/src/features/<feature>/hooks/query-keys.ts`)
 
 ```ts
 export const <feature>Keys = {

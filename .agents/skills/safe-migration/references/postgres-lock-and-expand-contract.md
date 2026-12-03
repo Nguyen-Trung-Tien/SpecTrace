@@ -31,8 +31,8 @@ Use this reference when a Drizzle migration touches populated production tables 
 2. **Release N+1:** Read exclusively from the new column.
 
 ### Recipe B: Renaming or Removing a Column
-1. **Release N (Expand):** Add `new_col` (`NULLABLE`) -> backfill -> update `apps/api` to write both and read `COALESCE(new_col, old_col)`.
-2. **Release N+1 (Contract):** Stop referencing `old_col` in `apps/api` -> deploy API -> generate final migration with `ALTER TABLE ... DROP COLUMN old_col`.
+1. **Release N (Expand):** Add `new_col` (`NULLABLE`) -> backfill -> update `backend/` to write both and read `COALESCE(new_col, old_col)`.
+2. **Release N+1 (Contract):** Stop referencing `old_col` in `backend/` -> deploy API -> generate final migration with `ALTER TABLE ... DROP COLUMN old_col`.
 
 ---
 

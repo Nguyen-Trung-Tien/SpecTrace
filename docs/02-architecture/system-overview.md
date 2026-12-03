@@ -17,7 +17,7 @@ flowchart TB
         SSE_CLIENT["SSE Consumer (fetch-event-source + Auto Invalidate)"]
     end
 
-    subgraph WebServer["apps/web (Next.js App Router - SSR & Static Shell)"]
+    subgraph WebServer["frontend/ (Next.js App Router - SSR & Static Shell)"]
         NEXT_RSC["React Server Components & Middleware"]
     end
 
@@ -25,7 +25,7 @@ flowchart TB
         ZOD["Zod Schemas, DTO Types, Enums, Error Codes, Code Formatters"]
     end
 
-    subgraph ApiServer["apps/api (NestJS + Fastify Adapter)"]
+    subgraph ApiServer["backend/ (NestJS + Fastify Adapter)"]
         PLUGINS["Fastify Helmet, CORS, Cookie, Pino Logger, ThrottlerGuard"]
         GUARDS["JwtAuthGuard & ProjectRoleGuard (Anti-IDOR)"]
         PIPE["ZodValidationPipe (nestjs-zod)"]
@@ -62,8 +62,8 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    WEB["apps/web (@spectrace/web)"] -->|"imports"| SHARED["packages/shared (@spectrace/shared)"]
-    API["apps/api (@spectrace/api)"] -->|"imports"| SHARED
+    WEB["frontend/ (@spectrace/web)"] -->|"imports"| SHARED["packages/shared (@spectrace/shared)"]
+    API["backend/ (@spectrace/api)"] -->|"imports"| SHARED
     WEB -.->|"CAM TUYET DOI (Forbidden)"| API
     API -.->|"CAM TUYET DOI (Forbidden)"| WEB
 ```
@@ -71,50 +71,51 @@ flowchart LR
 ### 2.2. Cấu trúc Thư mục Chuẩn
 
 ```text
-spectrace/
+SpecTrace/
 ├── AGENTS.md
 ├── .agents/
 │   ├── rules/                  # Quy tac bat buoc cho AI Agent (arch, nestjs, nextjs, drizzle, security)
 │   ├── skills/                 # Quy trinh tac vu (scaffold-feature, safe-migration, code-review, write-tests)
 │   └── workflows/              # Quy trinh van hanh (plan-before-code, bug-fix-flow)
 ├── docs/                       # Bo tai lieu thiet ke Single Source of Truth
-├── apps/
-│   ├── api/                    # NestJS + Fastify Backend
-│   │   ├── src/
-│   │   │   ├── common/         # Guards, Filters, Interceptors, Decorators, Pino, ZodPipe
-│   │   │   ├── db/             # Drizzle client, schema/*.ts, migrations/, seed.ts
-│   │   │   ├── modules/
-│   │   │   │   ├── auth/       # Login, Register, Refresh Rotation, Argon2id
-│   │   │   │   ├── projects/   # Project CRUD, Members, Atomic Counters
-│   │   │   │   ├── requirements/ # Requirement CRUD, Versioning, Diff, Impact Analysis
-│   │   │   │   ├── test-cases/ # Test Case CRUD, JSONB Steps, Req Links, Acknowledge Review
-│   │   │   │   ├── test-runs/  # Test Run CRUD, Snapshot Freeze, Execution Results
-│   │   │   │   ├── bugs/       # Bug CRUD, 1-Click Creation, State Machine Transitions
-│   │   │   │   ├── traceability/ # RTM Aggregates, Dashboard Metrics, CSV Export
-│   │   │   │   ├── audit-logs/ # Immutable Audit Writer & Reader
-│   │   │   │   └── events/     # SSE Stream Controller & Event Bus Service
-│   │   │   ├── app.module.ts
-│   │   │   └── main.ts
-│   │   └── test/               # Integration & Supertest E2E
-│   └── web/                    # Next.js App Router Frontend
-│       └── src/
-│           ├── app/            # App Router pages (auth, projects/[projectId]/...)
-│           ├── components/     # Shared UI primitives (shadcn/ui, AppShell, CommandPalette, Drawer)
-│           ├── features/       # Feature-sliced modules (requirements, test-cases, test-runs, bugs, rtm)
-│           │   └── <feature>/
-│           │       ├── api/    # Typed API client calls
-│           │       ├── components/
-│           │       ├── hooks/  # TanStack Query hooks + Query Key Factory
-│           │       └── types/
-│           ├── lib/            # Fetch wrapper (auto refresh), SSE listener, sanitize, utils
-│           └── stores/         # Zustand stores (auth memory token, UI drawer/theme/palette)
+├── docker/                     # Dockerfiles & cau hinh container hoa
+├── backend/                    # NestJS + Fastify + Drizzle + PostgreSQL Backend
+│   ├── src/
+│   │   ├── common/             # Guards, Filters, Interceptors, Decorators, Pino, ZodPipe
+│   │   ├── db/                 # Drizzle client, schema/*.ts, migrations/, seed.ts
+│   │   ├── modules/
+│   │   │   ├── auth/           # Login, Register, Refresh Rotation, Argon2id
+│   │   │   ├── projects/       # Project CRUD, Members, Atomic Counters
+│   │   │   ├── requirements/   # Requirement CRUD, Versioning, Diff, Impact Analysis
+│   │   │   ├── test-cases/     # Test Case CRUD, JSONB Steps, Req Links, Acknowledge Review
+│   │   │   ├── test-runs/      # Test Run CRUD, Snapshot Freeze, Execution Results
+│   │   │   ├── bugs/           # Bug CRUD, 1-Click Creation, State Machine Transitions
+│   │   │   ├── traceability/   # RTM Aggregates, Dashboard Metrics, CSV Export
+│   │   │   ├── audit-logs/     # Immutable Audit Writer & Reader
+│   │   │   └── events/         # SSE Stream Controller & Event Bus Service
+│   │   ├── app.module.ts
+│   │   └── main.ts
+│   └── test/                   # Integration & Supertest E2E
+├── frontend/                   # Next.js App Router Frontend
+│   └── src/
+│       ├── app/                # App Router pages (auth, projects/[projectId]/...)
+│       ├── components/         # Shared UI primitives (shadcn/ui, AppShell, CommandPalette, Drawer)
+│       ├── features/           # Feature-sliced modules (requirements, test-cases, test-runs, bugs, rtm)
+│       │   └── <feature>/
+│       │       ├── api/        # Typed API client calls
+│       │       ├── components/
+│       │       ├── hooks/      # TanStack Query hooks + Query Key Factory
+│       │       └── types/
+│       ├── lib/                # Fetch wrapper (auto refresh), SSE listener, sanitize, utils
+│       └── stores/             # Zustand stores (auth memory token, UI drawer/theme/palette)
 ├── packages/
-│   └── shared/                 # @spectrace/shared
-│       └── src/
-│           ├── enums/          # Canonical Enums (Roles, Statuses, Audit Actions)
-│           ├── errors/         # ErrorCode constants & metadata
-│           ├── schemas/        # Zod schemas cho Request/Response tung module
-│           └── utils/          # Entity code formatter (SPC-REQ-001), CSV formula sanitizer
+│   ├── shared/                 # @spectrace/shared
+│   │   └── src/
+│   │       ├── enums/          # Canonical Enums (Roles, Statuses, Audit Actions)
+│   │       ├── errors/         # ErrorCode constants & metadata
+│   │       ├── schemas/        # Zod schemas cho Request/Response tung module
+│   │       └── utils/          # Entity code formatter (SPC-REQ-001), CSV formula sanitizer
+│   └── config-typescript/      # Shared TypeScript configurations (tsconfig presets)
 ├── package.json
 ├── pnpm-workspace.yaml
 └── turbo.json
@@ -124,7 +125,7 @@ spectrace/
 
 ## 3. Vòng đời Xử lý HTTP Request (Request Lifecycle)
 
-Mỗi request đi vào `apps/api` đều phải đi qua một chuỗi pipeline nhất quán trước khi chạm vào dữ liệu PostgreSQL:
+Mỗi request đi vào `backend/` đều phải đi qua một chuỗi pipeline nhất quán trước khi chạm vào dữ liệu PostgreSQL:
 
 ```mermaid
 sequenceDiagram
@@ -141,7 +142,7 @@ sequenceDiagram
     participant DB as "PostgreSQL 16"
 
     C->>F: HTTP Request + Authorization: Bearer JWT
-    F->>F: Gan X-Request-Id (UUID) & khoi tao Pino child logger
+    F->>F: Gan/ke thua x-request-id (UUID) & tra ve trong response header + Pino log
     F->>T: Kiem tra Rate Limit (IP / Endpoint)
     alt Vuot gioi han Rate Limit
         T-->>C: 429 COMMON_RATE_LIMITED
@@ -203,6 +204,19 @@ flowchart TD
    - Xóa client khỏi `projectSubscribers.get(projectId)` và xóa key `projectId` khỏi `Map` nếu `Set.size === 0` (tránh phình to Map theo thời gian).
    - Giảm bộ đếm kết nối của `userId`.
    - Gỡ listener nếu cần và gọi `reply.raw.end()` an toàn.
-3. **Auth Header qua Fetch Stream:** Client dùng `@microsoft/fetch-event-source` để gửi `Authorization: Bearer <accessToken>` trong header (cấm truyền JWT qua URL query string `?token=...` để không lộ token vào Nginx access logs hoặc browser history). Khi nhận `401` trên stream, client tự kích hoạt `POST /auth/refresh` rồi mở lại stream.
+3. **Auth Header qua Fetch Stream & Refresh Token Mutex:** Client dùng `@microsoft/fetch-event-source` để gửi `Authorization: Bearer <accessToken>` trong header (cấm truyền JWT qua URL query string `?token=...`).
 4. **Giới hạn Kết nối (Connection Quota):** Tối đa `5` luồng SSE đồng thời trên mỗi `userId` (hỗ trợ mở nhiều tab hợp lý, đồng thời chống cạn kiệt file descriptor).
-5. **Lộ trình Mở rộng Đa Node (Phase 2):** Interface `SseEventBus` trừu tượng hóa hàm `publish(projectId, event)`. Trong MVP dùng `InMemorySseEventBus`; khi scale ngang nhiều API instances chỉ cần thay adapter sang `RedisPubSubSseEventBus` mà không sửa bất kỳ nghiệp vụ nào ở Service.
+5. **SSE Reconnect & Notification Sync:** Khi kết nối SSE bị ngắt và kết nối lại (hoặc sau khi `api-client.ts` hoàn tất refresh token), Frontend **tự động invalidate query `notifications`** (`notificationKeys.all()`) để đồng bộ mọi thông báo phát sinh trong lúc mất kết nối.
+6. **Lộ trình Mở rộng Đa Node (Phase 2):** Interface `SseEventBus` trừu tượng hóa hàm `publish(projectId, event)`. Trong MVP dùng `InMemorySseEventBus`; khi scale ngang nhiều API instances chỉ cần thay adapter sang `RedisPubSubSseEventBus` mà không sửa bất kỳ nghiệp vụ nào ở Service.
+
+---
+
+## 5. Bảo mật Kết nối, Graceful Shutdown & Frontend Refresh Mutex
+
+1. **CORS Hardening & Graceful Shutdown (`backend/`):**
+   - Fastify CORS bật `credentials: true`, whitelist origin từ `CORS_ORIGINS` (cấm `*`) để bảo vệ `HttpOnly` cookie.
+   - Bật `app.enableShutdownHooks()` trong `main.ts` và cấu hình `pg.Pool` (`connectionTimeoutMillis`, `idleTimeoutMillis`) để khi nhận `SIGTERM`/`SIGINT`, server đóng sạch toàn bộ kết nối SSE và DB pool trước khi thoát.
+2. **Frontend Refresh Token Mutex (`frontend/src/lib/api-client.ts`):**
+   - Sử dụng cơ chế singleton lock (`let refreshPromise: Promise<string | null> | null = null`) khi nhận HTTP `401 AUTH_TOKEN_EXPIRED`.
+   - Nếu nhiều request API chạy song song cùng gặp `401`, tất cả đều `await` cùng một `refreshPromise` duy nhất gọi `POST /api/v1/auth/refresh`, tránh gửi trùng Refresh Token cũ và bị Refresh Token Rotation Reuse Detection đá văng session.
+3. **Fail-Fast Env Validation:** Cả `backend/` và `frontend/` bắt buộc validate toàn bộ biến môi trường bằng Zod ngay lúc khởi động ứng dụng; thiếu hoặc sai định dạng phải crash ngay với thông báo rõ ràng.

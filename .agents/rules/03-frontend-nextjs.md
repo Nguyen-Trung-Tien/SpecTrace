@@ -1,6 +1,6 @@
 # Rule 03 — Frontend Next.js App Router & UI Standards
 
-**Scope:** `apps/web/**`  
+**Scope:** `frontend/**`  
 **Authority:** Mandatory
 
 ---
@@ -45,14 +45,16 @@ src/features/<feature>/
    - Updating Requirement content → invalidate `requirementKeys.all(pid)`, `testCaseKeys.all(pid)`, `traceabilityKeys.all(pid)`, `dashboardKeys.all(pid)`.
    - Acknowledging Test Case review → invalidate `testCaseKeys.all(pid)`, `traceabilityKeys.all(pid)`, `dashboardKeys.all(pid)`.
    - Recording Test Result or creating Bug 1-Click → invalidate `testRunKeys.detail(pid, runId)`, `bugKeys.all(pid)`, `traceabilityKeys.all(pid)`, `dashboardKeys.all(pid)`.
-3. **SSE Cache Sync:** The global project SSE listener MUST map incoming event types (`requirement.updated_impact`, `testcase.reviewed`, `bug.created`, `bug.status_changed`, `testrun.updated`) directly to `queryClient.invalidateQueries` using the matching Query Key Factory.
+3. **SSE Cache Sync & Reconnect:**
+   - The global project SSE listener MUST map incoming event types (`requirement.updated_impact`, `testcase.reviewed`, `bug.created`, `bug.status_changed`, `testrun.updated`) directly to `queryClient.invalidateQueries` using the matching Query Key Factory.
+   - On SSE reconnect (or after access token refresh), Frontend MUST automatically invalidate the `notifications` query (`notificationKeys.all()`) so no notifications created while disconnected are missed.
 
 ---
 
 ## 4. Forms, Validation & Auth Token Handling
 
-1. **Shared Zod Validation:** Use `react-hook-form` with `zodResolver(SchemaFromShared)` importing schemas directly from `@spectrace/shared`. Never hand-write duplicate regex or min/max rules in components.
-2. **Memory-Only Access Token:** Store the JWT `accessToken` in a Zustand memory store (never `localStorage`). On `401 AUTH_TOKEN_EXPIRED`, the fetch client MUST coalesce concurrent refresh calls into a single `POST /api/v1/auth/refresh` (`credentials: "include"`), update the in-memory token, and retry failed requests once.
+1. **Shared Zod Validation & Env:** Use `react-hook-form` with `zodResolver(SchemaFromShared)` importing schemas directly from `@spectrace/shared` (including `ALLOWED_BUG_TRANSITIONS` for Kanban drag-and-drop). Validate frontend env variables with Zod at startup (fail-fast).
+2. **Memory-Only Access Token & Refresh Mutex:** Store the JWT `accessToken` in a Zustand memory store (never `localStorage`). On `401 AUTH_TOKEN_EXPIRED`, `frontend/src/lib/api-client.ts` MUST use a singleton lock (`refreshPromise`) to coalesce concurrent requests into a single `POST /api/v1/auth/refresh` (`credentials: "include"`) call, update the in-memory token, and retry failed requests once without triggering Refresh Token Reuse Detection.
 3. **Markdown Rendering:** Render Requirement and Bug Markdown strictly through a sanitized renderer (`react-markdown` + `rehype-sanitize`). Never use `dangerouslySetInnerHTML` on unsanitized user text.
 
 ---
@@ -64,4 +66,6 @@ src/features/<feature>/
    - **Loading:** Row/card Skeletons matching final layout height (no full-screen blocking spinners on navigation).
    - **Empty:** Contextual message distinguishing "no items yet" vs "no filter matches" with an actionable CTA.
    - **Error:** Inline field errors from Zod, actionable error banners (`REQ_VERSION_CONFLICT` with Reload action), and Error Boundary fallback with Retry.
-3. **Preserve Context:** Prefer opening the **Slide-over Drawer** for quick inspect/edit of Requirements, Test Cases, and Bugs from tables or the Traceability Matrix instead of navigating away from active filters.
+3. **Preserve Context & URL State:**
+   - Synchronize all table filters, search queries, pagination (`page`, `limit`), and Slide-over Drawer ID (`?drawerId=...`) with URL `searchParams` so F5 reload and shared links preserve exact state.
+   - Every primary route group in `frontend/src/app/` MUST include `loading.tsx` (Skeleton), `error.tsx` (Error Boundary with Retry), and `not-found.tsx`.

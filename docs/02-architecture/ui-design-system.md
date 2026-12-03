@@ -153,5 +153,12 @@
    - Luôn có Icon minh họa nhẹ (`stroke-width: 1.5`), tiêu đề rõ nguyên nhân (phân biệt *"Chưa có Requirement nào trong dự án"* vs *"Không tìm thấy kết quả khớp bộ lọc hiện tại"*), và nút hành động trực tiếp (*"+ Tạo Requirement đầu tiên"* hoặc *"Xóa bộ lọc"*).
 3. **Error State:**
    - **Form Error:** Validate tức thì bằng Zod (`zodResolver`) hiển thị dưới từng input bằng màu `--status-danger`.
-   - **Mutation Error:** Bắt mã lỗi chuẩn từ Error Envelope (`REQ_VERSION_CONFLICT`, `PROJECT_FORBIDDEN_ROLE`, ...) để hiện Toast hoặc Banner xử lý cụ thể (VD: nút *"Tải lại phiên bản mới nhất"*).
+   - **Mutation Error:** Bắt mã lỗi chuẩn từ Error Envelope (`RESOURCE_CONFLICT`, `REQ_VERSION_CONFLICT`, `PROJECT_FORBIDDEN_ROLE`, ...) để hiện Toast hoặc Banner xử lý cụ thể (VD: nút *"Tải lại phiên bản mới nhất"*).
    - **Query / Render Error:** Component Error Boundary tại từng vùng workspace kèm nút *"Thử lại"* và hiển thị `requestId` nếu có.
+
+### 5.3. URL State & Route Resilience (Next.js App Router)
+1. **Đồng bộ URL `searchParams`:** Toàn bộ trạng thái bộ lọc (`status`, `priority`, `filter`), từ khóa tìm kiếm (`q`), phân trang (`page`, `limit`), và ID thực thể đang mở trong Slide-over Drawer (`?drawerId=...` hoặc `?selected=...`) **bắt buộc** đồng bộ với URL `searchParams` để hỗ trợ F5 reload và chia sẻ link trực tiếp.
+2. **Route Group Resilience Files:** Mỗi route group chính trong `frontend/src/app/` bắt buộc có đầy đủ:
+   - `loading.tsx`: Skeleton UI khớp layout bảng/Kanban.
+   - `error.tsx`: Error Boundary thân thiện kèm nút Reset/Retry và hiển thị `x-request-id`.
+   - `not-found.tsx`: Trang 404 điều hướng an toàn về danh sách Project.

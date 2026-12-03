@@ -10,18 +10,22 @@
 ## 1. Nguyên tắc Thiết kế RESTful & Versioning
 
 1. **URL Prefix & Tài nguyên:**
-   - Toàn bộ API gắn tiền tố `/api/v1`.
+   - Toàn bộ API gắn tiền tố `/api/v1/` (ngoại trừ `/api/health` cho Docker/LB healthcheck và `/api/docs` cho Swagger UI).
    - Mọi tài nguyên thuộc dự án bắt buộc phân cấp dưới `/api/v1/projects/:projectId/...` (ví dụ `/api/v1/projects/:projectId/requirements`).
    - Sử dụng danh từ số nhiều `kebab-case` (`test-cases`, `test-runs`, `test-results`, `audit-logs`).
    - Chỉ sử dụng động từ cho các tác vụ chuyển trạng thái hoặc thao tác nghiệp vụ phức tạp (RPC-style sub-resources): `POST .../acknowledge-review`, `POST .../create-bug`, `PATCH .../transition`, `POST .../complete`.
+2. **Request Tracing (`x-request-id`) & CORS Hardening:**
+   - `nestjs-pino` tự động sinh (hoặc kế thừa) `x-request-id` (UUID) cho mọi HTTP request, gắn vào toàn bộ log dòng của request đó, đồng thời trả lại trong HTTP response header `x-request-id` và `meta.requestId`.
+   - Cấu hình CORS chặt chẽ: `credentials: true`, danh sách origin đọc từ biến môi trường `CORS_ORIGINS`, **cấm tuyệt đối** wildcard `*` để bảo vệ `HttpOnly` Refresh Token Cookie.
 2. **Ngữ nghĩa HTTP Methods & Status Codes:**
    - `GET`: Đọc dữ liệu (idempotent, không gây side effect) → `200 OK`.
    - `POST`: Tạo mới tài nguyên (`201 Created`) hoặc thực thi action (`200 OK` / `201 Created`).
    - `PATCH`: Cập nhật từng phần hoặc chuyển trạng thái (`200 OK`).
    - `DELETE`: Xóa mềm hoặc hủy liên kết (`200 OK` kèm payload xác nhận hoặc `204 No Content`).
    - Mã lỗi chuẩn: `400` (Validation), `401` (Unauthenticated / Expired), `403` (Forbidden / Non-member), `404` (Not Found / Cross-project scoped), `409` (Conflict / Optimistic Lock / Duplicate), `422` (Business State Violation), `429` (Rate Limit), `500` (Internal Error).
-3. **Optimistic Concurrency Control:**
-   - Endpoint `PATCH /api/v1/projects/:projectId/requirements/:reqId` bắt buộc nhận `expectedVersion: number` trong body khi cập nhật nội dung. Nếu version trong DB không khớp, trả về `409 REQ_VERSION_CONFLICT`.
+3. **Optimistic Concurrency Control (`409 RESOURCE_CONFLICT`):**
+   - Khi cập nhật `requirements`, `test_cases`, hoặc `bugs`, client bắt buộc gửi kèm `version` (hoặc `updatedAt` / `expectedVersion`) trong body.
+   - Backend kiểm tra khớp điều kiện này ngay trong mệnh đề `WHERE` của lệnh `UPDATE` (`WHERE id = :id AND project_id = :projectId AND version = :version AND deleted_at IS NULL`). Nếu không có bản ghi nào khớp (`0` rows affected), trả về HTTP `409 Conflict` với mã lỗi chuẩn `RESOURCE_CONFLICT` (hoặc `REQ_VERSION_CONFLICT` chuyên biệt cho luồng bump version Requirement).
 
 ---
 
@@ -183,6 +187,10 @@
 | `GET` | `/projects/:projectId/dashboard/metrics` | `VIEWER+` | KPI & dữ liệu biểu đồ chất lượng dự án |
 | `GET` | `/projects/:projectId/audit-logs` | `VIEWER+` | Nhật ký kiểm toán phân trang (lọc theo `entityType`, `entityId`, `action`, `actorId`) |
 | `GET` | `/projects/:projectId/events` | `VIEWER+` | Luồng SSE thời gian thực (`text/event-stream`) |
+| `GET` | `/api/notifications` | Authenticated | Danh sách thông báo của user hiện tại (kèm `unreadCount`, phân trang) |
+| `PATCH` | `/api/notifications/:id/read` | Authenticated | Đánh dấu 1 thông báo là đã đọc (`is_read = true`, scoped theo `user_id`) |
+| `PATCH` | `/api/notifications/read-all` | Authenticated | Đánh dấu tất cả thông báo chưa đọc của user hiện tại là đã đọc |
+| `GET` | `/api/health` | Public | Health check tổng hợp (trạng thái app + `SELECT 1` PostgreSQL; `200 OK` / `503 Service Unavailable`; dùng cho Docker `healthcheck`) |
 | `GET` | `/health/live` | Public | Liveness probe (tiến trình API đang chạy) |
 | `GET` | `/health/ready` | Public | Readiness probe (kiểm tra `SELECT 1` PostgreSQL) |
 
@@ -211,6 +219,7 @@ Tất cả mã lỗi được định nghĩa tập trung trong `@spectrace/share
 | `PROJECT_MEMBER_ALREADY_EXISTS` | `409` | User đã là thành viên của Project | Hiện cảnh báo trên modal mời thành viên |
 | `PROJECT_USER_NOT_FOUND` | `404` | Email được mời chưa có tài khoản SpecTrace | Thông báo yêu cầu người dùng đăng ký tài khoản trước |
 | `REQ_NOT_FOUND` | `404` | Không tìm thấy Requirement trong Project | Đóng Drawer / hiển thị Empty State "Requirement not found" |
+| `RESOURCE_CONFLICT` | `409` | Xung đột Optimistic Locking khi cập nhật `requirements`, `test_cases`, `bugs` (`version`/`updatedAt` không khớp) | Hiện banner cảnh báo xung đột dữ liệu kèm nút Reload bản mới nhất |
 | `REQ_VERSION_CONFLICT` | `409` | `expectedVersion` không khớp `requirements.version` | Hiện modal/banner xung đột phiên bản kèm nút Reload bản mới nhất |
 | `REQ_VERSION_NOT_FOUND` | `404` | Version number yêu cầu so sánh không tồn tại | Thông báo phiên bản không hợp lệ |
 | `TC_NOT_FOUND` | `404` | Không tìm thấy Test Case trong Project | Hiển thị thông báo không tìm thấy |
@@ -224,3 +233,33 @@ Tất cả mã lỗi được định nghĩa tập trung trong `@spectrace/share
 | `BUG_SOURCE_NOT_FAILED` | `422` | Tạo Bug 1-Click từ Test Result có trạng thái khác `FAIL` | Ẩn nút "Create Bug" khi trạng thái không phải `FAIL` |
 | `BUG_INVALID_TRANSITION` | `422` | Chuyển trạng thái Bug không hợp lệ theo State Machine | Rollback Kanban card & hiện Toast lý do |
 | `SSE_CONNECTION_LIMIT` | `429` | Mở vượt quá 5 kết nối SSE đồng thời / user | Ngừng reconnect loop trên tab dư thừa |
+
+---
+
+## 6. Tài liệu API Tự động (OpenAPI / Swagger) & Health Check
+
+### 6.1. OpenAPI / Swagger (`/api/docs`)
+- **Công nghệ:** Tích hợp `@nestjs/swagger` kết hợp `patchNestJsSwagger()` từ `nestjs-zod` trong `backend/src/main.ts` để tự động sinh đặc tả OpenAPI 3.0 trực tiếp từ các Zod schema và DTO trong `packages/shared`.
+- **Quy định bắt buộc đối với mọi Endpoint/DTO mới:**
+  1. Controller phải gắn `@ApiTags('<Module>')` và `@ApiBearerAuth()` (trừ các route `@Public()`).
+  2. Mỗi route handler phải khai báo `@ApiOperation({ summary: '...' })` và các `@ApiResponse({ status: ..., description: '...' })` tương ứng.
+  3. Mọi DTO tạo từ `createZodDto(...)` dùng cho request/response phải tuân thủ chuẩn Zod schema trong `@spectrace/shared` để Swagger tự động render schema chính xác.
+- **Kiểm soát môi trường:** Chỉ bật Swagger UI tại `/api/docs` khi `NODE_ENV` là `development` hoặc `staging` (hoặc bật flag cấu hình có bảo vệ xác thực riêng). Trên `production`, mặc định tắt hoàn toàn `/api/docs` để tránh lộ bề mặt API.
+
+### 6.2. Health Check (`GET /api/health`)
+- **Mục đích:** Cung cấp điểm kiểm tra sức khỏe chuẩn cho Docker Compose (`docker/docker-compose.yml`) và Load Balancer/Orchestrator, đảm bảo `frontend` chỉ khởi chạy sau khi `backend` và PostgreSQL đã sẵn sàng phục vụ.
+- **Cơ chế:** Thực thi truy vấn nhẹ `SELECT 1` tới PostgreSQL (timeout `< 1000ms`), bỏ qua `JwtAuthGuard` (`@Public()`).
+- **Phản hồi:**
+  - `200 OK`: `{ "status": "ok", "database": "up", "timestamp": "2026-12-03T11:30:00.000Z" }`
+  - `503 Service Unavailable`: `{ "status": "error", "database": "down", "timestamp": "2026-12-03T11:30:00.000Z" }`
+
+### 6.3. Bug State Machine (`ALLOWED_BUG_TRANSITIONS`)
+- Bảng chuyển trạng thái hợp lệ `ALLOWED_BUG_TRANSITIONS` được định nghĩa tập trung trong `packages/shared` để **cả Backend Service (`PATCH .../bugs/:bugId/transition`) lẫn Frontend Kanban drag-and-drop** cùng validate đồng bộ:
+  - `OPEN` → `IN_PROGRESS`, `WONT_FIX`
+  - `IN_PROGRESS` → `FIXED`, `OPEN`, `WONT_FIX`
+  - `FIXED` → `VERIFIED`, `REOPENED`
+  - `VERIFIED` → `CLOSED`, `REOPENED`
+  - `REOPENED` → `IN_PROGRESS`, `WONT_FIX`
+  - `WONT_FIX` → `CLOSED`, `REOPENED`
+  - `CLOSED` → `REOPENED`
+- Mọi chuyển trạng thái ngoài bảng trên bị chặn với `422 BUG_INVALID_TRANSITION` (và rollback thẻ Kanban trên UI).

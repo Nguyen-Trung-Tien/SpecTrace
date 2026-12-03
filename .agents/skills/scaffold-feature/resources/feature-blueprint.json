@@ -9,7 +9,7 @@
       "forbiddenImports": ["@nestjs", "drizzle-orm", "react", "next"]
     },
     "api": {
-      "root": "apps/api/src/modules/<feature>",
+      "root": "backend/src/modules/<feature>",
       "requiredFiles": [
         "<feature>.module.ts",
         "<feature>.controller.ts",
@@ -21,15 +21,15 @@
       "repositoryMandatoryPredicates": ["projectId", "deletedAt IS NULL"]
     },
     "web": {
-      "root": "apps/web/src/features/<feature>",
+      "root": "frontend/src/features/<feature>",
       "requiredDirectories": ["api", "components", "hooks", "types"],
       "requiredFiles": ["hooks/query-keys.ts", "api/<feature>.api.ts"],
-      "routePage": "apps/web/src/app/(dashboard)/projects/[projectId]/<feature>/page.tsx"
+      "routePage": "frontend/src/app/(dashboard)/projects/[projectId]/<feature>/page.tsx"
     },
     "tests": {
-      "apiUnit": "apps/api/src/modules/<feature>/<feature>.service.spec.ts",
-      "apiIntegration": "apps/api/test/<feature>.e2e-spec.ts",
-      "webE2E": "apps/web/e2e/<feature>.spec.ts"
+      "apiUnit": "backend/src/modules/<feature>/<feature>.service.spec.ts",
+      "apiIntegration": "backend/test/<feature>.e2e-spec.ts",
+      "webE2E": "frontend/e2e/<feature>.spec.ts"
     }
   },
   "crossFeatureInvalidations": {

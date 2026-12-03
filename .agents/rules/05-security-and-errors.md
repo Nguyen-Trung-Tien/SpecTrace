@@ -1,6 +1,6 @@
 # Rule 05 — Security, Error Handling & SSE Lifecycle
 
-**Scope:** Entire repository (`apps/api`, `apps/web`, `packages/shared`)  
+**Scope:** Entire repository (`backend/`, `frontend/`, `packages/shared`)  
 **Authority:** Mandatory
 
 ---
@@ -35,8 +35,12 @@
    - Frontend MUST render Markdown through `react-markdown` + `rehype-sanitize` with a strict allowlist schema.
 4. **CSV Formula Injection Prevention:**
    - Before writing any cell to CSV export (`/traceability/export`), prefix values starting with `=`, `+`, `-`, `@`, `\t`, or `\r` with a single quote (`'`).
-5. **Log Redaction:**
+5. **Log Redaction & Request Tracing:**
    - Configure `nestjs-pino` `redact` to mask `req.headers.authorization`, `req.headers.cookie`, `res.headers["set-cookie"]`, `*.password`, `*.passwordHash`, `*.accessToken`, `*.refreshToken`, and `*.tokenHash`.
+   - Generate/propagate `x-request-id` via `nestjs-pino` in every log entry and response header.
+6. **CORS Hardening & Refresh Mutex:**
+   - Configure CORS with `credentials: true` and explicit origins from `CORS_ORIGINS` (forbid `*`).
+   - Enforce the singleton `refreshPromise` mutex in `frontend/src/lib/api-client.ts` on `401` to prevent concurrent refresh calls from triggering `AUTH_TOKEN_REUSED`.
 
 ---
 
@@ -53,4 +57,4 @@ Every SSE endpoint (`GET /api/v1/projects/:projectId/events`) MUST obey these st
    - Remove the client from `Map<projectId, Set<SseClient>>` and delete the `projectId` key when `Set.size === 0`.
    - Decrement the active connection count for `userId`.
 5. **Safe Stream Writes:** Before calling `client.write(...)` during broadcast, verify `!reply.raw.writableEnded && !reply.raw.destroyed`. If invalid, invoke `cleanup()` instead of writing.
-6. **Graceful Shutdown:** On NestJS `onModuleDestroy()`, clear all heartbeats and close all active SSE streams cleanly.
+6. **Graceful Shutdown:** Enable `app.enableShutdownHooks()` with `pg.Pool` timeouts; on NestJS `onModuleDestroy()`, clear all heartbeats and close all active SSE streams and DB pools cleanly.

@@ -24,6 +24,6 @@
    - **Verification Commands:** Exact `pnpm typecheck`, `pnpm lint`, and `pnpm test` commands to run after edits.
 
 4. **Execute & Verify:**
-   - Implement strictly in contract-first order: `DB Schema/Migration` → `packages/shared` → `apps/api` → `apps/web` → `Tests`.
+   - Implement strictly in contract-first order: `DB Schema/Migration` → `packages/shared` → `backend/` → `frontend/` → `Tests`.
    - Run the 7-point self-review (`.agents/skills/code-review/SKILL.md`).
    - Run all verification commands after the final edit and report observed results honestly.

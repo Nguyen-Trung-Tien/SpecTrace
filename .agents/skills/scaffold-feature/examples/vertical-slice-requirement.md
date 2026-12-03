@@ -1,6 +1,6 @@
 # Example: Vertical Feature Slice (`requirements`)
 
-This annotated example illustrates how `packages/shared`, `apps/api`, and `apps/web` collaborate for a single SpecTrace feature without violating layer boundaries.
+This annotated example illustrates how `packages/shared`, `backend/`, and `frontend/` collaborate for a single SpecTrace feature without violating layer boundaries.
 
 ---
 
@@ -25,7 +25,7 @@ export type UpdateRequirementInput = z.infer<typeof UpdateRequirementSchema>;
 
 ---
 
-## 2. Scoped Drizzle Repository (`apps/api/src/modules/requirements/requirements.repository.ts`)
+## 2. Scoped Drizzle Repository (`backend/src/modules/requirements/requirements.repository.ts`)
 
 ```ts
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -68,7 +68,7 @@ export class RequirementsRepository {
 
 ---
 
-## 3. Transactional Service with Post-Commit SSE (`apps/api/src/modules/requirements/requirements.service.ts`)
+## 3. Transactional Service with Post-Commit SSE (`backend/src/modules/requirements/requirements.service.ts`)
 
 ```ts
 async updateRequirement(
@@ -139,7 +139,7 @@ async updateRequirement(
 
 ---
 
-## 4. Guarded Controller (`apps/api/src/modules/requirements/requirements.controller.ts`)
+## 4. Guarded Controller (`backend/src/modules/requirements/requirements.controller.ts`)
 
 ```ts
 @Controller("projects/:projectId/requirements")
@@ -162,7 +162,7 @@ export class RequirementsController {
 
 ---
 
-## 5. Frontend Query Keys & Mutation Invalidation (`apps/web/src/features/requirements/hooks/use-requirements.ts`)
+## 5. Frontend Query Keys & Mutation Invalidation (`frontend/src/features/requirements/hooks/use-requirements.ts`)
 
 ```ts
 export function useUpdateRequirement(projectId: string, reqId: string) {

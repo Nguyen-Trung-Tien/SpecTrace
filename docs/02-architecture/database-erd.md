@@ -10,10 +10,11 @@
 ## 1. Quy ước CSDL Cốt lõi (Database Conventions)
 
 1. **Đặt tên:** Toàn bộ tên bảng, cột, enum, index và ràng buộc dùng `snake_case`. Tên bảng ở dạng số nhiều (`users`, `requirements`, `audit_logs`).
-2. **Khóa chính (Primary Key):** Dùng `UUID` (`DEFAULT gen_random_uuid()`) cho tất cả bảng, ngoại trừ `project_counters` sử dụng Composite PK `(project_id, entity_type)`.
+2. **Khóa chính (Primary Key):** Toàn bộ khóa chính `id` của 14 bảng dùng **`UUIDv7`** (sinh theo chuẩn RFC 9562 — tuần tự theo thời gian để tránh phân mảnh B-Tree Index như `UUIDv4`, đồng thời chống lộ quy mô/dò IDOR như `SERIAL`), ngoại trừ `project_counters` sử dụng Composite PK `(project_id, entity_type)` chỉ để sinh mã hiển thị (`SPC-REQ-001`, `SPC-TC-001`, `SPC-TR-001`, `SPC-BUG-001`).
 3. **Múi giờ (Timezone):** Bắt buộc dùng `TIMESTAMPTZ` (Timestamp with Time Zone) lưu ở **UTC** cho mọi cột thời gian. Tuyệt đối không dùng `TIMESTAMP` (without time zone).
-4. **Xóa mềm (Soft Delete):** Các bảng thực thể chính (`projects`, `requirements`, `test_cases`, `test_runs`, `bugs`) có cột `deleted_at TIMESTAMPTZ NULL`. Mọi chỉ mục duy nhất (Unique Index) trên các bảng này phải là **Partial Unique Index** với điều kiện `WHERE deleted_at IS NULL`.
-5. **Tài liệu bán cấu trúc:** Sử dụng `JSONB` cho các bước kiểm thử có thứ tự (`test_cases.steps`), bản chụp đóng băng tại Test Run (`test_results.test_case_snapshot`), kết quả từng bước (`test_results.step_results`), và nhật ký thay đổi (`audit_logs.diff_json`).
+4. **Xóa mềm (Soft Delete) & Partial Unique Index:** Các bảng có xóa mềm (`users`, `projects`, `requirements`, `test_cases`, `test_runs`, `bugs`) có cột `deleted_at TIMESTAMPTZ NULL`. Mọi chỉ mục duy nhất (Unique Index) trên các bảng này (đặc biệt là `users.email` và `projects.key`) bắt buộc dùng **Partial Unique Index**: `UNIQUE (column) WHERE deleted_at IS NULL`.
+5. **Tài liệu bán cấu trúc:** Sử dụng `JSONB` cho các bước kiểm thử có thứ tự (`test_cases.steps`), bản chụp Test Case khi tạo Run (`test_results.test_case_snapshot`), bản chụp các bước kiểm thử tại thời điểm QA chấm kết quả (`test_results.steps_snapshot`), kết quả từng bước (`test_results.step_results`), và nhật ký thay đổi (`audit_logs.diff_json`).
+6. **Optimistic Locking (`409 RESOURCE_CONFLICT`):** Các bảng thực thể chỉnh sửa đồng thời cao (`requirements`, `test_cases`, `bugs`) duy trì cột `version INTEGER NOT NULL DEFAULT 1` (hoặc đối chiếu `updated_at`). Mọi lệnh `UPDATE` bắt buộc kiểm tra điều kiện khớp trong mệnh đề `WHERE` (ví dụ `WHERE id = $1 AND project_id = $2 AND version = $expectedVersion AND deleted_at IS NULL`); nếu `0` rows được cập nhật, trả về `409 Conflict` (`RESOURCE_CONFLICT`).
 
 ---
 
@@ -23,6 +24,7 @@
 erDiagram
     users ||--o{ refresh_tokens : "owns"
     users ||--o{ project_members : "joins"
+    users ||--o{ notifications : "receives"
     projects ||--o{ project_members : "has"
     projects ||--o{ project_counters : "tracks"
     projects ||--o{ requirements : "contains"
@@ -30,6 +32,7 @@ erDiagram
     projects ||--o{ test_runs : "contains"
     projects ||--o{ bugs : "contains"
     projects ||--o{ audit_logs : "records"
+    projects ||--o{ notifications : "scopes"
 
     requirements ||--o{ requirement_versions : "snapshots"
     requirements ||--o{ req_testcase_links : "linked_in"
@@ -43,11 +46,12 @@ erDiagram
     requirements ||--o{ bugs : "related_to"
 
     users {
-        uuid id PK
+        uuid id PK "UUIDv7"
         varchar_255 email UK
         varchar_120 full_name
         text password_hash
         boolean is_active
+        timestamptz deleted_at
         timestamptz created_at
         timestamptz updated_at
     }
@@ -123,7 +127,7 @@ erDiagram
     }
 
     test_cases {
-        uuid id PK
+        uuid id PK "UUIDv7"
         uuid project_id FK
         varchar_32 code
         varchar_255 title
@@ -131,6 +135,7 @@ erDiagram
         jsonb steps
         test_case_status status
         priority_level priority
+        int version "Optimistic Locking"
         uuid created_by FK
         uuid updated_by FK
         timestamptz deleted_at
@@ -166,11 +171,12 @@ erDiagram
     }
 
     test_results {
-        uuid id PK
+        uuid id PK "UUIDv7"
         uuid project_id FK
         uuid test_run_id FK
         uuid test_case_id FK
         jsonb test_case_snapshot
+        jsonb steps_snapshot
         test_result_status status
         jsonb step_results
         text actual_notes
@@ -193,6 +199,7 @@ erDiagram
         varchar_100 environment
         bug_severity severity
         bug_status status
+        int version "Optimistic Locking"
         uuid test_result_id FK
         uuid test_case_id FK
         uuid requirement_id FK
@@ -205,9 +212,9 @@ erDiagram
     }
 
     audit_logs {
-        uuid id PK
+        uuid id PK "UUIDv7"
         uuid project_id FK
-        uuid actor_id FK
+        uuid actor_id FK "NULLABLE ON DELETE SET NULL"
         audit_entity_type entity_type
         uuid entity_id
         varchar_32 entity_code
@@ -215,6 +222,17 @@ erDiagram
         jsonb diff_json
         varchar_45 ip_address
         text user_agent
+        timestamptz created_at
+    }
+
+    notifications {
+        uuid id PK "UUIDv7"
+        uuid user_id FK
+        uuid project_id FK
+        notification_type type
+        varchar_255 title
+        varchar_500 link
+        boolean is_read
         timestamptz created_at
     }
 ```
@@ -241,22 +259,29 @@ CREATE TYPE audit_action AS ENUM (
   'FLAG_NEEDS_REVIEW', 'LINK', 'UNLINK', 'MEMBER_ADD', 'MEMBER_ROLE_CHANGE',
   'MEMBER_REMOVE', 'LOGIN', 'LOGOUT'
 );
+CREATE TYPE notification_type AS ENUM (
+  'IMPACT_NEEDS_REVIEW', 'TEST_CASE_REVIEWED', 'TEST_RUN_COMPLETED',
+  'BUG_CREATED', 'BUG_ASSIGNED', 'BUG_STATUS_CHANGED', 'MEMBER_ADDED'
+);
 ```
 
 ---
 
-## 4. Đặc tả Chi tiết Từng Bảng (13 Tables)
+## 4. Đặc tả Chi tiết Từng Bảng (14 Tables)
+
+> **Lưu ý Khóa chính `UUIDv7`:** Toàn bộ cột `id` (`UUID`) của 14 bảng (trừ `project_counters` dùng Composite PK) sử dụng **`UUIDv7`** sinh ở tầng ứng dụng/ORM trước khi `INSERT` (hoặc hàm DB `uuidv7()`), đảm bảo vừa chống lộ quy mô/IDOR vừa giữ thứ tự tăng dần theo thời gian cho B-Tree Index.
 
 ### 4.1. `users`
 Lưu trữ thông tin tài khoản người dùng toàn hệ thống.
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | Khóa chính người dùng |
-| `email` | `VARCHAR(255)` | NO | - | `UNIQUE` (lowercase) | Email đăng nhập duy nhất |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | Khóa chính người dùng (`UUIDv7`) |
+| `email` | `VARCHAR(255)` | NO | - | `Partial UNIQUE (email) WHERE deleted_at IS NULL` | Email đăng nhập duy nhất (lowercase) |
 | `full_name` | `VARCHAR(120)` | NO | - | - | Họ và tên hiển thị |
 | `password_hash` | `TEXT` | NO | - | - | Chuỗi băm Argon2id |
 | `is_active` | `BOOLEAN` | NO | `true` | - | Trạng thái kích hoạt tài khoản |
+| `deleted_at` | `TIMESTAMPTZ` | YES | `NULL` | - | Mốc xóa mềm |
 | `created_at` | `TIMESTAMPTZ` | NO | `NOW()` | - | Thời điểm tạo (UTC) |
 | `updated_at` | `TIMESTAMPTZ` | NO | `NOW()` | - | Thời điểm cập nhật (UTC) |
 
@@ -265,7 +290,7 @@ Quản lý Refresh Token đã băm và chuỗi `family_id` để phát hiện t�
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID bản ghi token |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID bản ghi token |
 | `user_id` | `UUID` | NO | - | `FK -> users(id) ON DELETE CASCADE` | Chủ sở hữu token |
 | `family_id` | `UUID` | NO | - | `NOT NULL` | Nhóm chuỗi rotation của 1 phiên đăng nhập |
 | `token_hash` | `VARCHAR(64)` | NO | - | `UNIQUE` | Băm SHA-256 của Refresh Token gốc |
@@ -279,7 +304,7 @@ Quản lý không gian làm việc dự án.
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID dự án |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID dự án |
 | `key` | `VARCHAR(10)` | NO | - | `Partial UNIQUE (WHERE deleted_at IS NULL)`, `CHECK (key ~ '^[A-Z][A-Z0-9]{1,9}$')` | Tiền tố mã định danh (VD: `SPC`) |
 | `name` | `VARCHAR(150)` | NO | - | - | Tên dự án |
 | `description` | `TEXT` | YES | `NULL` | - | Mô tả dự án |
@@ -293,7 +318,7 @@ Bảng trung gian gán quyền RBAC theo từng Project.
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID thành viên trong dự án |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID thành viên trong dự án |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án |
 | `user_id` | `UUID` | NO | - | `FK -> users(id) ON DELETE CASCADE` | Người dùng |
 | `role` | `project_role` | NO | - | - | Vai trò (`ADMIN`/`BA`/`QA`/`DEV`/`VIEWER`) |
@@ -329,7 +354,7 @@ Lưu trữ phiên bản hiện hành của đặc tả yêu cầu.
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID Requirement |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID Requirement |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `code` | `VARCHAR(32)` | NO | - | `Partial UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Mã định danh (VD: `SPC-REQ-001`) |
 | `title` | `VARCHAR(255)` | NO | - | - | Tiêu đề Requirement |
@@ -349,7 +374,7 @@ Kho lưu trữ snapshot bất biến cho mọi phiên bản lịch sử của Re
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID snapshot phiên bản |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID snapshot phiên bản |
 | `requirement_id` | `UUID` | NO | - | `FK -> requirements(id) ON DELETE CASCADE` | Requirement gốc |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án (denormalized để query nhanh & anti-IDOR) |
 | `version_number` | `INTEGER` | NO | - | `CHECK (version_number >= 1)` | Số thứ tự phiên bản (`1, 2, 3...`) |
@@ -367,7 +392,7 @@ Lưu trữ kịch bản kiểm thử cùng các bước kiểm thử dạng `JSO
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID Test Case |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID Test Case |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `code` | `VARCHAR(32)` | NO | - | `Partial UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Mã định danh (VD: `SPC-TC-001`) |
 | `title` | `VARCHAR(255)` | NO | - | - | Tên Test Case |
@@ -375,6 +400,7 @@ Lưu trữ kịch bản kiểm thử cùng các bước kiểm thử dạng `JSO
 | `steps` | `JSONB` | NO | `'[]'::jsonb` | - | Mảng các bước kiểm thử có thứ tự |
 | `status` | `test_case_status` | NO | `'DRAFT'` | - | `DRAFT`, `READY`, `NEEDS_REVIEW`, `DEPRECATED` |
 | `priority` | `priority_level` | NO | `'MEDIUM'` | - | Độ ưu tiên |
+| `version` | `INTEGER` | NO | `1` | `CHECK (version >= 1)` | Số phiên bản phục vụ Optimistic Locking (`RESOURCE_CONFLICT`) |
 | `created_by` | `UUID` | NO | - | `FK -> users(id) ON DELETE RESTRICT` | Người tạo |
 | `updated_by` | `UUID` | NO | - | `FK -> users(id) ON DELETE RESTRICT` | Người cập nhật gần nhất |
 | `deleted_at` | `TIMESTAMPTZ` | YES | `NULL` | - | Mốc xóa mềm |
@@ -386,7 +412,7 @@ Bảng liên kết nhiều-nhiều giữa Requirement và Test Case, theo dõi p
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID liên kết |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID liên kết |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `requirement_id` | `UUID` | NO | - | `FK -> requirements(id) ON DELETE CASCADE` | ID Requirement |
 | `test_case_id` | `UUID` | NO | - | `FK -> test_cases(id) ON DELETE CASCADE` | ID Test Case |
@@ -401,7 +427,7 @@ Bảng liên kết nhiều-nhiều giữa Requirement và Test Case, theo dõi p
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID Test Run |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID Test Run |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `code` | `VARCHAR(32)` | NO | - | `Partial UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Mã định danh (VD: `SPC-TR-001`) |
 | `name` | `VARCHAR(255)` | NO | - | - | Tên đợt kiểm thử |
@@ -420,11 +446,12 @@ Kết quả thực thi từng Test Case trong một Test Run, chứa snapshot b�
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID kết quả kiểm thử |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID kết quả kiểm thử |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `test_run_id` | `UUID` | NO | - | `FK -> test_runs(id) ON DELETE CASCADE` | Đợt kiểm thử cha |
 | `test_case_id` | `UUID` | NO | - | `FK -> test_cases(id) ON DELETE RESTRICT` | Test Case nguồn |
 | `test_case_snapshot` | `JSONB` | NO | - | - | Bản chụp `{ code, title, preconditions, steps }` lúc tạo Run |
+| `steps_snapshot` | `JSONB` | NO | `'[]'::jsonb` | - | Bản chụp đóng băng mảng các bước kiểm thử tại thời điểm QA chấm kết quả |
 | `status` | `test_result_status` | NO | `'UNTESTED'` | - | `UNTESTED`, `PASS`, `FAIL`, `BLOCKED`, `SKIPPED` |
 | `step_results` | `JSONB` | NO | `'[]'::jsonb` | - | Mảng kết quả chi tiết từng bước |
 | `actual_notes` | `TEXT` | YES | `NULL` | - | Ghi chú thực tế khi chạy test |
@@ -440,7 +467,7 @@ Quản lý lỗi phần mềm, hỗ trợ liên kết ngược trực tiếp v�
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID Bug |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID Bug |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án sở hữu |
 | `code` | `VARCHAR(32)` | NO | - | `Partial UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Mã định danh (VD: `SPC-BUG-001`) |
 | `title` | `VARCHAR(255)` | NO | - | - | Tiêu đề lỗi |
@@ -451,6 +478,7 @@ Quản lý lỗi phần mềm, hỗ trợ liên kết ngược trực tiếp v�
 | `environment` | `VARCHAR(100)` | YES | `NULL` | - | Môi trường phát sinh lỗi |
 | `severity` | `bug_severity` | NO | `'MAJOR'` | - | `BLOCKER`, `CRITICAL`, `MAJOR`, `MINOR`, `TRIVIAL` |
 | `status` | `bug_status` | NO | `'OPEN'` | - | Trạng thái vòng đời Bug |
+| `version` | `INTEGER` | NO | `1` | `CHECK (version >= 1)` | Số phiên bản phục vụ Optimistic Locking (`RESOURCE_CONFLICT`) |
 | `test_result_id` | `UUID` | YES | `NULL` | `FK -> test_results(id) ON DELETE SET NULL` | Test Result `FAIL` sinh ra Bug (1-Click) |
 | `test_case_id` | `UUID` | YES | `NULL` | `FK -> test_cases(id) ON DELETE SET NULL` | Test Case liên quan |
 | `requirement_id` | `UUID` | YES | `NULL` | `FK -> requirements(id) ON DELETE SET NULL` | Requirement bị ảnh hưởng |
@@ -466,9 +494,9 @@ Nhật ký kiểm toán bất biến (Append-only).
 
 | Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| `id` | `UUID` | NO | `gen_random_uuid()` | `PK` | ID log |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID log (`UUIDv7`) |
 | `project_id` | `UUID` | YES | `NULL` | `FK -> projects(id) ON DELETE CASCADE` | `NULL` với sự kiện cấp User (`LOGIN`) |
-| `actor_id` | `UUID` | NO | - | `FK -> users(id) ON DELETE RESTRICT` | Người thực hiện hành động |
+| `actor_id` | `UUID` | YES | `NULL` | `FK -> users(id) ON DELETE SET NULL` | Người thực hiện hành động (giữ lịch sử nếu xóa User) |
 | `entity_type` | `audit_entity_type` | NO | - | - | Loại đối tượng tác động |
 | `entity_id` | `UUID` | NO | - | - | UUID đối tượng tác động |
 | `entity_code` | `VARCHAR(32)` | YES | `NULL` | - | Mã đọc nhanh (`SPC-REQ-001`, `SPC-BUG-004`) |
@@ -477,6 +505,35 @@ Nhật ký kiểm toán bất biến (Append-only).
 | `ip_address` | `VARCHAR(45)` | YES | `NULL` | - | IP client (IPv4/IPv6) |
 | `user_agent` | `TEXT` | YES | `NULL` | - | User-Agent trình duyệt |
 | `created_at` | `TIMESTAMPTZ` | NO | `NOW()` | - | Thời điểm ghi nhận (UTC) |
+
+### 4.14. `notifications`
+Lưu trữ lịch sử thông báo bền vững theo từng người dùng trước khi phát SSE (đảm bảo user offline không mất thông báo khi đăng nhập lại).
+
+| Cột | Kiểu PostgreSQL | Null | Mặc định | Ràng buộc / FK | Mô tả |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `id` | `UUID` | NO | `UUIDv7` | `PK` | ID thông báo (`UUIDv7`) |
+| `user_id` | `UUID` | NO | - | `FK -> users(id) ON DELETE CASCADE` | Người nhận thông báo |
+| `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án phát sinh thông báo |
+| `type` | `notification_type` | NO | - | - | Loại thông báo |
+| `title` | `VARCHAR(255)` | NO | - | - | Nội dung tóm tắt hiển thị ở chuông thông báo |
+| `link` | `VARCHAR(500)` | YES | `NULL` | - | Đường dẫn điều hướng nội bộ (VD: `/projects/:id/test-cases?status=NEEDS_REVIEW`) |
+| `is_read` | `BOOLEAN` | NO | `false` | - | Trạng thái đã đọc (`true`/`false`) |
+| `created_at` | `TIMESTAMPTZ` | NO | `NOW()` | - | Thời điểm tạo thông báo (UTC) |
+
+**Quy tắc luồng Notification:** Luôn **ghi bản ghi vào bảng `notifications` trước** (trong `db.transaction()`) → **bắn SSE sau khi commit** để đồng bộ real-time cho client đang online và giữ lại lịch sử cho client offline.
+
+---
+
+### 4.15. Bảng Quy tắc `ON DELETE` Chuẩn hóa (Bảo toàn Dữ liệu Lịch sử)
+
+| Khóa ngoại (FK) | Hành vi `ON DELETE` | Lý do nghiệp vụ |
+| :--- | :--- | :--- |
+| `bugs.test_result_id` | `ON DELETE SET NULL` *(nullable)* | Hỗ trợ tạo Bug độc lập và đảm bảo xóa Test Run không làm mất Bug lịch sử |
+| `bugs.test_case_id` / `bugs.requirement_id` | `ON DELETE SET NULL` *(nullable)* | Bảo toàn Bug ngay cả khi Test Case / Requirement nguồn bị xóa |
+| `audit_logs.actor_id` | `ON DELETE SET NULL` *(nullable)* | Xóa User không làm mất dấu vết kiểm toán lịch sử hệ thống |
+| `test_results.executed_by` | `ON DELETE SET NULL` *(nullable)* | Xóa User không làm mất lịch sử kết quả chạy test |
+| `test_results.test_case_id` | `ON DELETE RESTRICT` | Không cho hard-delete Test Case đã có lịch sử chạy test (chỉ soft-delete) |
+| `notifications.user_id` / `project_id` | `ON DELETE CASCADE` | Dọn dẹp hộp thư thông báo khi xóa vĩnh viễn User hoặc Project |
 
 ---
 
@@ -533,19 +590,26 @@ Nhật ký kiểm toán bất biến (Append-only).
 
 ---
 
-## 6. Chiến lược Đánh Index (Composite & Partial Indexes)
+## 6. Chiến lược Đánh Index (Composite, Partial & `pg_trgm` GIN Indexes)
+
+> **Bắt buộc bật Extension `pg_trgm`:** Migration đầu tiên (`0000_init.sql`) phải chạy `CREATE EXTENSION IF NOT EXISTS pg_trgm;` để phục vụ tìm kiếm mờ/tức thì cho Command Palette (`Ctrl+K`).
 
 Tất cả các truy vấn chính trong SpecTrace đều lọc theo `project_id` và `deleted_at IS NULL`. Hệ thống áp dụng các index sau:
 
 | Bảng | Tên Index | Định nghĩa SQL / Cột | Mục đích tối ưu |
 | :--- | :--- | :--- | :--- |
+| `users` | `uidx_users_email_active` | `UNIQUE (email) WHERE deleted_at IS NULL` | Chống xung đột email khi tài khoản cũ đã xóa mềm |
 | `refresh_tokens` | `idx_refresh_tokens_family` | `(family_id)` | Thu hồi hàng loạt khi phát hiện Reuse Attack |
 | `refresh_tokens` | `idx_refresh_tokens_user_active` | `(user_id, expires_at) WHERE revoked_at IS NULL` | Tìm token còn hiệu lực của user |
 | `projects` | `uidx_projects_key_active` | `UNIQUE (key) WHERE deleted_at IS NULL` | Đảm bảo `key` duy nhất khi chưa xóa mềm |
 | `project_members` | `idx_project_members_user` | `(user_id, project_id)` | Lấy danh sách Project của 1 User nhanh chóng |
 | `requirements` | `uidx_req_project_code_active` | `UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Chống trùng mã & lookup nhanh theo `code` |
+| `requirements` | `idx_req_code_btree` | `BTREE (code) WHERE deleted_at IS NULL` | Tìm kiếm chính xác/prefix theo mã trên Command Palette (`Ctrl+K`) |
+| `requirements` | `idx_req_title_trgm` | `GIN (title gin_trgm_ops)` | Tìm kiếm `ILIKE` / fuzzy theo tiêu đề trên Command Palette (`Ctrl+K`) |
 | `requirements` | `idx_req_project_status_updated` | `(project_id, status, updated_at DESC) WHERE deleted_at IS NULL` | Phân trang, lọc bảng Requirements |
 | `test_cases` | `uidx_tc_project_code_active` | `UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Lookup nhanh theo `SPC-TC-XXX` |
+| `test_cases` | `idx_tc_code_btree` | `BTREE (code) WHERE deleted_at IS NULL` | Tìm kiếm theo mã `SPC-TC-*` trên Command Palette (`Ctrl+K`) |
+| `test_cases` | `idx_tc_title_trgm` | `GIN (title gin_trgm_ops)` | Tìm kiếm `ILIKE` / fuzzy theo tiêu đề trên Command Palette (`Ctrl+K`) |
 | `test_cases` | `idx_tc_project_status_updated` | `(project_id, status, updated_at DESC) WHERE deleted_at IS NULL` | Lọc nhanh hàng đợi `NEEDS_REVIEW` |
 | `req_testcase_links` | `idx_links_project_tc` | `(project_id, test_case_id)` | Join ngược từ Test Case sang Requirement |
 | `req_testcase_links` | `idx_links_project_req` | `(project_id, requirement_id)` | Impact Analysis & Traceability Matrix |
@@ -553,10 +617,13 @@ Tất cả các truy vấn chính trong SpecTrace đều lọc theo `project_id`
 | `test_results` | `idx_results_run_status` | `(test_run_id, status)` | Đếm Pass/Fail theo Test Run trên Dashboard |
 | `test_results` | `idx_results_tc_executed` | `(project_id, test_case_id, executed_at DESC)` | Lấy kết quả chạy gần nhất cho RTM (Lateral / Window `ROW_NUMBER()`) |
 | `bugs` | `uidx_bugs_project_code_active` | `UNIQUE (project_id, code) WHERE deleted_at IS NULL` | Lookup theo `SPC-BUG-001` |
+| `bugs` | `idx_bugs_code_btree` | `BTREE (code) WHERE deleted_at IS NULL` | Tìm kiếm theo mã `SPC-BUG-*` trên Command Palette (`Ctrl+K`) |
+| `bugs` | `idx_bugs_title_trgm` | `GIN (title gin_trgm_ops)` | Tìm kiếm `ILIKE` / fuzzy theo tiêu đề trên Command Palette (`Ctrl+K`) |
 | `bugs` | `idx_bugs_project_status_sev` | `(project_id, status, severity, updated_at DESC) WHERE deleted_at IS NULL` | Kanban & lọc Bug theo mức độ nghiêm trọng |
 | `bugs` | `idx_bugs_test_result` | `(test_result_id) WHERE deleted_at IS NULL` | Hiển thị Bug liên kết trên dòng Test Result |
 | `audit_logs` | `idx_audit_project_created` | `(project_id, created_at DESC)` | Phân trang Audit Log theo dòng thời gian |
 | `audit_logs` | `idx_audit_entity` | `(project_id, entity_type, entity_id, created_at DESC)` | Xem lịch sử thay đổi của 1 thực thể cụ thể |
+| `notifications` | `idx_notifications_user_unread_created` | `(user_id, is_read, created_at DESC)` | Query chuông thông báo và đếm số lượng unread cực nhanh |
 
 ---
 

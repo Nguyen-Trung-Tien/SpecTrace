@@ -9,7 +9,7 @@
 
 ## 1. Bối cảnh (Context)
 
-SpecTrace có nhiều cấu trúc dữ liệu phức tạp dùng chung giữa Backend (`apps/api` - NestJS) và Frontend (`apps/web` - Next.js), điển hình như:
+SpecTrace có nhiều cấu trúc dữ liệu phức tạp dùng chung giữa Backend (`backend/` - NestJS) và Frontend (`frontend/` - Next.js), điển hình như:
 - Mảng bước kiểm thử `steps` JSONB của Test Case và `stepResults` của Test Run.
 - State Machine chuyển trạng thái Bug và các quy tắc chuyển tiếp hợp lệ theo vai trò.
 - Bảng mã lỗi chuẩn (`ErrorCode`), Enum (`project_role`, `test_case_status`, `bug_severity`...), và hàm chuẩn hóa mã thực thể (`SPC-REQ-001`).
@@ -27,9 +27,9 @@ Nếu định nghĩa DTO/Validation tách rời ở hai repo hoặc hai thư m�
 
 Lựa chọn **pnpm workspace + Turborepo Monorepo** với package dùng chung **`@spectrace/shared` (Zod-first)**:
 - Toàn bộ DTO đầu vào/đầu ra, Enum, Error Codes và Pure Domain Helpers (format mã `SPC-REQ-001`, Bug transition map) đặt tại `packages/shared`.
-- Backend (`apps/api`) sử dụng `nestjs-zod` để tạo DTO class trực tiếp từ Zod schema (`createZodDto(CreateRequirementSchema)`).
-- Frontend (`apps/web`) import chính schema đó cho `zodResolver(CreateRequirementSchema)` trong React Hook Form và typing cho TanStack Query.
-- Turborepo quản lý đồ thị build (`"dependsOn": ["^build"]`) đảm bảo `@spectrace/shared` luôn được kiểm tra kiểu và build trước `apps/api` và `apps/web`.
+- Backend (`backend/`) sử dụng `nestjs-zod` để tạo DTO class trực tiếp từ Zod schema (`createZodDto(CreateRequirementSchema)`).
+- Frontend (`frontend/`) import chính schema đó cho `zodResolver(CreateRequirementSchema)` trong React Hook Form và typing cho TanStack Query.
+- Turborepo quản lý đồ thị build (`"dependsOn": ["^build"]`) đảm bảo `@spectrace/shared` luôn được kiểm tra kiểu và build trước `backend/` và `frontend/`.
 
 ---
 
@@ -43,7 +43,7 @@ Lựa chọn **pnpm workspace + Turborepo Monorepo** với package dùng chung *
 ### Đánh đổi & Rủi ro cần kiểm soát (Negative / Mitigations)
 1. **Nguy cơ lọt code phụ thuộc Node/Browser vào `packages/shared`:** Nếu vô tình import Drizzle, NestJS, hoặc React vào `packages/shared`, build của phía còn lại sẽ gãy ngay.
    - *Biện pháp giảm thiểu:* `packages/shared` chỉ được phép phụ thuộc `zod` (zero framework dependencies). Quy định cứng trong `.agents/rules/01-architecture.md`.
-2. **Thứ tự build Docker Multi-stage:** Docker build cho `apps/api` hoặc `apps/web` phải mang theo `packages/shared`.
+2. **Thứ tự build Docker Multi-stage:** Docker build cho `backend/` hoặc `frontend/` phải mang theo `packages/shared`.
    - *Biện pháp giảm thiểu:* Dùng `turbo prune --scope=@spectrace/api --docker` và `turbo prune --scope=@spectrace/web --docker` như thiết kế tại [deployment-runbook.md](file:///d:/Tools/SpecTrace/docs/04-operations/deployment-runbook.md).
 3. **Kỷ luật Contract-First:** Mọi thay đổi API phải cập nhật `packages/shared` trước rồi mới sửa BE/FE.
    - *Biện pháp giảm thiểu:* Ép buộc qua quy tắc `.agents/rules/01-architecture.md` và skill `.agents/skills/scaffold-feature/SKILL.md`.
