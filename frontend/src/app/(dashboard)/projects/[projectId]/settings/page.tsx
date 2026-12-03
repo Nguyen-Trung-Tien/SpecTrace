@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { useTranslateError, useTranslateZodIssue } from "@/lib/i18n-helpers";
 import {
   AddProjectMemberSchema,
   type ProjectDetail,
@@ -16,10 +17,15 @@ import {
 } from "@spectrace/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UserPlus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
 export default function ProjectSettingsPage() {
+  const t = useTranslations("projects");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
+  const translateZodIssue = useTranslateZodIssue();
   const params = useParams<{ projectId: string }>();
   const projectId = params.projectId;
   const router = useRouter();
@@ -70,12 +76,12 @@ export default function ProjectSettingsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["project", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      setProjectFeedback({ type: "success", message: "Project details updated." });
+      setProjectFeedback({ type: "success", message: t("updatedSuccess") });
     },
     onError: (err) => {
       setProjectFeedback({
         type: "error",
-        message: err instanceof ApiClientError ? err.message : "Failed to update project",
+        message: translateError(err),
       });
     },
   });
@@ -89,7 +95,7 @@ export default function ProjectSettingsPage() {
     onError: (err) => {
       setProjectFeedback({
         type: "error",
-        message: err instanceof ApiClientError ? err.message : "Failed to archive project",
+        message: translateError(err),
       });
     },
   });
@@ -101,12 +107,12 @@ export default function ProjectSettingsPage() {
       void queryClient.invalidateQueries({ queryKey: ["project-members", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
       setInviteEmail("");
-      setMemberFeedback({ type: "success", message: "Member added to project." });
+      setMemberFeedback({ type: "success", message: t("memberAddedSuccess") });
     },
     onError: (err) => {
       setMemberFeedback({
         type: "error",
-        message: err instanceof ApiClientError ? err.message : "Failed to add member",
+        message: translateError(err),
       });
     },
   });
@@ -116,12 +122,12 @@ export default function ProjectSettingsPage() {
       apiClient.patch<ProjectMember>(`/projects/${projectId}/members/${memberId}`, { role }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["project-members", projectId] });
-      setMemberFeedback({ type: "success", message: "Member role updated." });
+      setMemberFeedback({ type: "success", message: t("memberRoleUpdatedSuccess") });
     },
     onError: (err) => {
       setMemberFeedback({
         type: "error",
-        message: err instanceof ApiClientError ? err.message : "Failed to update member role",
+        message: translateError(err),
       });
     },
   });
@@ -132,12 +138,12 @@ export default function ProjectSettingsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["project-members", projectId] });
       void queryClient.invalidateQueries({ queryKey: ["projects"] });
-      setMemberFeedback({ type: "success", message: "Member removed from project." });
+      setMemberFeedback({ type: "success", message: t("memberRemovedSuccess") });
     },
     onError: (err) => {
       setMemberFeedback({
         type: "error",
-        message: err instanceof ApiClientError ? err.message : "Failed to remove member",
+        message: translateError(err),
       });
     },
   });
@@ -152,7 +158,7 @@ export default function ProjectSettingsPage() {
     if (!parsed.success) {
       setProjectFeedback({
         type: "error",
-        message: parsed.error.issues[0]?.message ?? "Invalid project update",
+        message: translateZodIssue(parsed.error.issues[0]),
       });
       return;
     }
@@ -166,7 +172,7 @@ export default function ProjectSettingsPage() {
     if (!parsed.success) {
       setMemberFeedback({
         type: "error",
-        message: parsed.error.issues[0]?.message ?? "Invalid member input",
+        message: translateZodIssue(parsed.error.issues[0]),
       });
       return;
     }
@@ -174,7 +180,9 @@ export default function ProjectSettingsPage() {
   };
 
   return (
-    <AppShell breadcrumb={project ? `${project.key} / Settings` : "Project Settings"}>
+    <AppShell
+      breadcrumb={project ? `${project.key} / ${t("settingsBreadcrumb")}` : t("settingsTitle")}
+    >
       <div className="mx-auto max-w-4xl space-y-6">
         {isProjectLoading && (
           <div className="h-48 animate-pulse rounded-lg border border-border-subtle bg-surface" />
@@ -183,9 +191,7 @@ export default function ProjectSettingsPage() {
         {isProjectError && (
           <Card>
             <CardContent className="p-5 text-sm text-danger">
-              {projectError instanceof ApiClientError
-                ? projectError.message
-                : "Unable to load project details."}
+              {translateError(projectError, t("loadError"))}
             </CardContent>
           </Card>
         )}
@@ -197,10 +203,12 @@ export default function ProjectSettingsPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
-                    <CardTitle>Project Settings</CardTitle>
+                    <CardTitle>{t("settingsTitle")}</CardTitle>
                     <CardDescription>
-                      Workspace prefix <span className="font-mono text-primary">{project.key}</span>{" "}
-                      — Your role: <span className="font-mono text-accent">{project.myRole}</span>
+                      {t("workspacePrefix")}{" "}
+                      <span className="font-mono text-primary">{project.key}</span> —{" "}
+                      {t("yourRole")}:{" "}
+                      <span className="font-mono text-accent">{project.myRole}</span>
                     </CardDescription>
                   </div>
                   {isAdmin && (
@@ -210,7 +218,7 @@ export default function ProjectSettingsPage() {
                       disabled={archiveProjectMutation.isPending}
                       onClick={() => archiveProjectMutation.mutate()}
                     >
-                      Archive Project
+                      {t("archiveProject")}
                     </Button>
                   )}
                 </div>
@@ -230,7 +238,7 @@ export default function ProjectSettingsPage() {
                   )}
                   <div className="space-y-1.5">
                     <label htmlFor="editName" className="text-xs font-medium text-secondary">
-                      Name
+                      {t("nameField")}
                     </label>
                     <Input
                       id="editName"
@@ -242,7 +250,7 @@ export default function ProjectSettingsPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label htmlFor="editDesc" className="text-xs font-medium text-secondary">
-                      Description
+                      {t("descriptionField")}
                     </label>
                     <Input
                       id="editDesc"
@@ -253,7 +261,7 @@ export default function ProjectSettingsPage() {
                   </div>
                   {isAdmin && (
                     <Button type="submit" disabled={updateProjectMutation.isPending}>
-                      {updateProjectMutation.isPending ? "Saving..." : "Save Changes"}
+                      {updateProjectMutation.isPending ? tCommon("saving") : tCommon("saveChanges")}
                     </Button>
                   )}
                 </form>
@@ -263,10 +271,8 @@ export default function ProjectSettingsPage() {
             {/* Members & RBAC */}
             <Card>
               <CardHeader>
-                <CardTitle>Project Members &amp; RBAC</CardTitle>
-                <CardDescription>
-                  Manage project-scoped roles (ADMIN, BA, QA, DEV, VIEWER).
-                </CardDescription>
+                <CardTitle>{t("membersTitle")}</CardTitle>
+                <CardDescription>{t("membersDescription")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
                 {memberFeedback && (
@@ -288,14 +294,14 @@ export default function ProjectSettingsPage() {
                   >
                     <Input
                       type="email"
-                      placeholder="user@company.com"
+                      placeholder={t("inviteEmailPlaceholder")}
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                       required
                       className="flex-1 bg-surface"
                     />
                     <select
-                      aria-label="Member role"
+                      aria-label={t("yourRole")}
                       value={inviteRole}
                       onChange={(e) => setInviteRole(e.target.value as ProjectRole)}
                       className="h-9 rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-primary"
@@ -308,7 +314,7 @@ export default function ProjectSettingsPage() {
                     </select>
                     <Button type="submit" disabled={addMemberMutation.isPending}>
                       <UserPlus className="h-4 w-4" />
-                      Add Member
+                      {t("addMember")}
                     </Button>
                   </form>
                 )}

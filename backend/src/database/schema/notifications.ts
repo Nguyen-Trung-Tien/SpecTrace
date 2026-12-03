@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, jsonb, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
 import { notificationTypeEnum } from "./enums.js";
 import { projects } from "./projects.js";
@@ -19,6 +19,7 @@ export const notifications = pgTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     type: notificationTypeEnum("type").notNull(),
     title: varchar("title", { length: 255 }).notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
     link: varchar("link", { length: 500 }),
     isRead: boolean("is_read").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

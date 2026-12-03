@@ -2,8 +2,10 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useFormattedDate, useTranslateNotification } from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 import { Bell, CheckCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -13,6 +15,9 @@ import {
 } from "../hooks/use-notifications";
 
 export function NotificationBell({ projectId }: { projectId?: string }) {
+  const t = useTranslations("notifications");
+  const { formatNotificationTitle } = useTranslateNotification();
+  const { dateTime } = useFormattedDate();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -40,8 +45,8 @@ export function NotificationBell({ projectId }: { projectId?: string }) {
         variant="ghost"
         size="icon"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="Notifications"
-        title="Notifications"
+        aria-label={t("title")}
+        title={t("title")}
         className="relative"
       >
         <Bell className="h-4 w-4" />
@@ -56,10 +61,10 @@ export function NotificationBell({ projectId }: { projectId?: string }) {
         <div className="absolute right-0 top-10 z-50 w-96 rounded-lg border border-border-strong bg-surface shadow-xl">
           <div className="flex items-center justify-between border-b border-border-subtle px-3.5 py-2.5">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-primary">Notifications</span>
+              <span className="text-xs font-semibold text-primary">{t("title")}</span>
               {unreadCount > 0 && (
                 <Badge variant="accent" className="font-mono text-[10px]">
-                  {unreadCount} unread
+                  {t("unreadCount", { count: unreadCount })}
                 </Badge>
               )}
             </div>
@@ -72,16 +77,16 @@ export function NotificationBell({ projectId }: { projectId?: string }) {
                 onClick={() => markAllRead.mutate()}
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                Mark all read
+                {t("markAllRead")}
               </Button>
             )}
           </div>
 
           <div className="max-h-96 overflow-y-auto divide-y divide-border-subtle">
             {isLoading ? (
-              <div className="p-4 text-center text-xs text-muted">Loading notifications...</div>
+              <div className="p-4 text-center text-xs text-muted">{t("loading")}</div>
             ) : items.length === 0 ? (
-              <div className="p-6 text-center text-xs text-muted">No notifications yet.</div>
+              <div className="p-6 text-center text-xs text-muted">{t("empty")}</div>
             ) : (
               items.map((item) => (
                 <button
@@ -104,14 +109,16 @@ export function NotificationBell({ projectId }: { projectId?: string }) {
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-xs font-medium text-primary">{item.title}</span>
+                    <span className="text-xs font-medium text-primary">
+                      {formatNotificationTitle(item)}
+                    </span>
                     {!item.isRead && (
                       <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-accent" />
                     )}
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-muted">
                     <span className="font-mono">{item.type}</span>
-                    <span>{new Date(item.createdAt).toLocaleString()}</span>
+                    <span>{dateTime(item.createdAt)}</span>
                   </div>
                 </button>
               ))

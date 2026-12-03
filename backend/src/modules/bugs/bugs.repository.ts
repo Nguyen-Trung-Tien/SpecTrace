@@ -457,6 +457,7 @@ export class BugsRepository {
       projectId: input.projectId,
       type: "BUG_ASSIGNED",
       title: `Assigned to ${input.bugCode}: ${input.bugTitle}`.slice(0, 255),
+      metadata: { entityCode: input.bugCode, title: input.bugTitle },
       link: `/projects/${input.projectId}/bugs?drawerId=${input.bugId}`,
       isRead: false,
     });

@@ -464,6 +464,7 @@ export class TestCasesService {
           roles: ["BA", "ADMIN"],
           type: "TEST_CASE_REVIEWED",
           title: `${updated.code} reviewed and marked READY`,
+          metadata: { entityCode: updated.code },
           link: `/projects/${projectId}/test-cases?selected=${updated.id}`,
         })) ?? [];
 
@@ -476,6 +477,7 @@ export class TestCasesService {
       actorId: userId,
       entityCode: reviewEvent.code,
       message: `${reviewEvent.code} reviewed and marked READY`,
+      metadata: { entityCode: reviewEvent.code },
       link: `/projects/${projectId}/test-cases?selected=${tcId}`,
       recipientUserIds: reviewEvent.recipientUserIds,
     });

@@ -21,16 +21,27 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { TestStep } from "@spectrace/shared";
 import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 interface SortableStepRowProps {
   step: TestStep;
   index: number;
   canRemove: boolean;
+  actionPlaceholder: string;
+  expectedPlaceholder: string;
   onChange: (index: number, field: "action" | "expectedResult", value: string) => void;
   onRemove: (index: number) => void;
 }
 
-function SortableStepRow({ step, index, canRemove, onChange, onRemove }: SortableStepRowProps) {
+function SortableStepRow({
+  step,
+  index,
+  canRemove,
+  actionPlaceholder,
+  expectedPlaceholder,
+  onChange,
+  onRemove,
+}: SortableStepRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: step.id,
   });
@@ -64,12 +75,12 @@ function SortableStepRow({ step, index, canRemove, onChange, onRemove }: Sortabl
         <Input
           value={step.action}
           onChange={(e) => onChange(index, "action", e.target.value)}
-          placeholder="Action..."
+          placeholder={actionPlaceholder}
         />
         <Input
           value={step.expectedResult}
           onChange={(e) => onChange(index, "expectedResult", e.target.value)}
-          placeholder="Expected result..."
+          placeholder={expectedPlaceholder}
         />
       </div>
 
@@ -93,6 +104,7 @@ interface StepsEditorProps {
 }
 
 export function StepsEditor({ steps, onChange }: StepsEditorProps) {
+  const t = useTranslations("testCases");
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -138,11 +150,11 @@ export function StepsEditor({ steps, onChange }: StepsEditorProps) {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-secondary">
-          Test Steps ({steps.length}) — drag handle to reorder
+          {t("stepsLabel")} ({steps.length})
         </span>
         <Button type="button" variant="outline" size="sm" onClick={handleAdd}>
           <Plus className="mr-1 h-3.5 w-3.5" />
-          Add Step
+          {t("addStep")}
         </Button>
       </div>
 
@@ -155,6 +167,8 @@ export function StepsEditor({ steps, onChange }: StepsEditorProps) {
                 step={step}
                 index={index}
                 canRemove={steps.length > 1}
+                actionPlaceholder={t("stepActionPlaceholder")}
+                expectedPlaceholder={t("stepExpectedPlaceholder")}
                 onChange={handleFieldChange}
                 onRemove={handleRemove}
               />

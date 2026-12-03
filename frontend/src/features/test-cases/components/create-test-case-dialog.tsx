@@ -9,9 +9,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type CreateTestCaseRequest, CreateTestCaseSchema, type TestStep } from "@spectrace/shared";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -40,6 +41,9 @@ export function CreateTestCaseDialog({
   onOpenChange,
   onCreated,
 }: CreateTestCaseDialogProps) {
+  const t = useTranslations("testCases");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const createMutation = useCreateTestCase(projectId);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -80,7 +84,7 @@ export function CreateTestCaseDialog({
       onOpenChange(false);
       onCreated?.(created.id);
     } catch (err) {
-      setServerError(err instanceof ApiClientError ? err.message : "Failed to create test case");
+      setServerError(translateError(err));
     }
   };
 
@@ -88,10 +92,8 @@ export function CreateTestCaseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New Test Case</DialogTitle>
-          <DialogDescription>
-            Define test steps in order. Drag rows to reorder before saving.
-          </DialogDescription>
+          <DialogTitle>{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-2 space-y-4">
@@ -103,13 +105,9 @@ export function CreateTestCaseDialog({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="tc-title">
-              Title
+              {t("titleLabel")}
             </label>
-            <Input
-              id="tc-title"
-              placeholder="e.g. Verify login succeeds with valid email and password"
-              {...register("title")}
-            />
+            <Input id="tc-title" placeholder={t("titlePlaceholder")} {...register("title")} />
             {errors.title && <p className="mt-1 text-xs text-danger">{errors.title.message}</p>}
           </div>
 
@@ -119,43 +117,43 @@ export function CreateTestCaseDialog({
                 className="mb-1 block text-xs font-medium text-secondary"
                 htmlFor="tc-priority"
               >
-                Priority
+                {t("priorityLabel")}
               </label>
               <select
                 id="tc-priority"
                 className="flex h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-sm text-primary"
                 {...register("priority")}
               >
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="CRITICAL">{tCommon("enums.priority.CRITICAL")}</option>
+                <option value="HIGH">{tCommon("enums.priority.HIGH")}</option>
+                <option value="MEDIUM">{tCommon("enums.priority.MEDIUM")}</option>
+                <option value="LOW">{tCommon("enums.priority.LOW")}</option>
               </select>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="tc-status">
-                Initial Status
+                {t("statusLabel")}
               </label>
               <select
                 id="tc-status"
                 className="flex h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-sm text-primary"
                 {...register("status")}
               >
-                <option value="DRAFT">DRAFT</option>
-                <option value="READY">READY</option>
+                <option value="DRAFT">{tCommon("enums.testCaseStatus.DRAFT")}</option>
+                <option value="READY">{tCommon("enums.testCaseStatus.READY")}</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="tc-pre">
-              Preconditions (optional)
+              {t("preconditionsLabel")} ({tCommon("optional")})
             </label>
             <textarea
               id="tc-pre"
               rows={2}
-              placeholder="e.g. User account is active and verified"
+              placeholder={t("preconditionsPlaceholder")}
               className="w-full rounded-md border border-border-subtle bg-surface p-2.5 text-sm text-primary"
               {...register("preconditions")}
             />
@@ -165,18 +163,14 @@ export function CreateTestCaseDialog({
             steps={steps}
             onChange={(nextSteps) => setValue("steps", nextSteps, { shouldValidate: true })}
           />
-          {errors.steps && (
-            <p className="text-xs text-danger">
-              {errors.steps.message ?? "Each step requires an action and expected result."}
-            </p>
-          )}
+          {errors.steps && <p className="text-xs text-danger">{errors.steps.message}</p>}
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting || createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create Test Case"}
+              {createMutation.isPending ? tCommon("creating") : t("createTitle")}
             </Button>
           </div>
         </form>

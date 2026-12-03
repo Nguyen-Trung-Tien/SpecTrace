@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MarkdownPreview } from "@/components/ui/markdown-preview";
 import { ApiClientError } from "@/lib/api-client";
+import { useFormattedDate, useTranslateError } from "@/lib/i18n-helpers";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ErrorCode,
@@ -14,6 +15,7 @@ import {
 } from "@spectrace/shared";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, History, RefreshCw, Trash2, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { requirementsApi } from "../api/requirements.api";
@@ -33,6 +35,10 @@ interface RequirementDrawerProps {
 }
 
 export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: RequirementDrawerProps) {
+  const t = useTranslations("requirements");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
+  const { dateTime } = useFormattedDate();
   const [activeTab, setActiveTab] = useState<"detail" | "history">("detail");
   const [isEditing, setIsEditing] = useState(false);
   const [conflictInfo, setConflictInfo] = useState<{
@@ -134,7 +140,7 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
               : undefined,
         });
       } else {
-        setSaveError(err instanceof ApiClientError ? err.message : "Failed to update requirement");
+        setSaveError(translateError(err));
       }
     }
   };
@@ -161,7 +167,9 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
               <>
                 <span className="font-mono text-xs font-semibold text-accent">{detail.code}</span>
                 <Badge variant="accent">v{detail.version}</Badge>
-                <Badge variant="neutral">{detail.status}</Badge>
+                <Badge variant="neutral">
+                  {tCommon(`enums.requirementStatus.${detail.status}`)}
+                </Badge>
               </>
             )}
           </div>
@@ -170,14 +178,14 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
               <Button
                 variant="ghost"
                 size="icon"
-                title="Delete requirement"
+                title={tCommon("delete")}
                 onClick={handleDelete}
                 disabled={deleteMutation.isPending}
               >
                 <Trash2 className="h-4 w-4 text-danger" />
               </Button>
             )}
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label={tCommon("close")}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -194,7 +202,7 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
                 : "border-transparent text-muted hover:text-primary"
             }`}
           >
-            Specification & Impact
+            {t("drawerTitle")}
           </button>
           <button
             type="button"
@@ -206,7 +214,7 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
             }`}
           >
             <History className="h-3.5 w-3.5" />
-            Version History
+            {t("historyTab")}
           </button>
         </div>
 
@@ -222,9 +230,9 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
 
           {isError && (
             <div className="rounded-md border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
-              <p>{error instanceof Error ? error.message : "Failed to load requirement"}</p>
+              <p>{translateError(error)}</p>
               <Button size="sm" variant="outline" className="mt-2" onClick={() => refetch()}>
-                Retry
+                {tCommon("retry")}
               </Button>
             </div>
           )}
@@ -237,19 +245,17 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
                     <div className="flex items-start gap-2">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                       <div>
-                        <p className="font-semibold">409 Version Conflict</p>
-                        <p className="mt-0.5">{conflictInfo.message}</p>
+                        <p className="font-semibold">{t("versionConflictBanner")}</p>
                         {conflictInfo.currentVersion && (
                           <p className="mt-1 font-mono">
-                            Your draft: v{conflictInfo.expectedVersion} | Server: v
-                            {conflictInfo.currentVersion}
+                            v{conflictInfo.expectedVersion} / v{conflictInfo.currentVersion}
                           </p>
                         )}
                       </div>
                     </div>
                     <Button size="sm" variant="outline" onClick={handleReloadLatest}>
                       <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                      Reload
+                      {t("reloadLatest")}
                     </Button>
                   </div>
                 </div>
@@ -273,7 +279,7 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
                       setSaveError(null);
                     }}
                   >
-                    {isEditing ? "Cancel Edit" : "Edit"}
+                    {isEditing ? tCommon("cancel") : tCommon("edit")}
                   </Button>
                 )}
               </div>
@@ -512,7 +518,7 @@ export function RequirementDrawer({ projectId, reqId, canEdit, onClose }: Requir
                         <Badge variant="accent">v{v.versionNumber}</Badge>
                         <span className="font-medium text-primary">{v.title}</span>
                       </div>
-                      <span className="text-muted">{new Date(v.createdAt).toLocaleString()}</span>
+                      <span className="text-muted">{dateTime(v.createdAt)}</span>
                     </div>
                     {v.changeSummary && (
                       <p className="mt-1.5 text-secondary">Note: {v.changeSummary}</p>

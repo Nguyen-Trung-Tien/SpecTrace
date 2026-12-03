@@ -176,6 +176,7 @@ export class BugsService {
           explicitUserIds: created.assigneeId ? [created.assigneeId] : undefined,
           type: "BUG_CREATED",
           title: `${created.code}: ${created.title}`,
+          metadata: { entityCode: created.code, title: created.title },
           link: `/projects/${projectId}/bugs?selected=${created.id}`,
         })) ?? [];
 
@@ -188,6 +189,7 @@ export class BugsService {
       actorId,
       entityCode: createdEvent.code,
       message: `New bug ${createdEvent.code}: ${createdEvent.title}`,
+      metadata: { entityCode: createdEvent.code, title: createdEvent.title },
       link: `/projects/${projectId}/bugs?selected=${createdEvent.id}`,
       recipientUserIds: createdEvent.recipientUserIds,
     });
@@ -353,6 +355,7 @@ export class BugsService {
           explicitUserIds: created.assigneeId ? [created.assigneeId] : undefined,
           type: "BUG_CREATED",
           title: `${created.code}: ${created.title}`,
+          metadata: { entityCode: created.code, title: created.title },
           link: `/projects/${projectId}/bugs?selected=${created.id}`,
         })) ?? [];
 
@@ -365,6 +368,7 @@ export class BugsService {
       actorId,
       entityCode: createdBugEvent.code,
       message: `New bug ${createdBugEvent.code}: ${createdBugEvent.title}`,
+      metadata: { entityCode: createdBugEvent.code, title: createdBugEvent.title },
       link: `/projects/${projectId}/bugs?selected=${createdBugEvent.id}`,
       recipientUserIds: createdBugEvent.recipientUserIds,
     });
@@ -579,6 +583,7 @@ export class BugsService {
           explicitUserIds: explicitUsers,
           type: "BUG_STATUS_CHANGED",
           title: `${current.code} moved to ${input.toStatus}`,
+          metadata: { entityCode: current.code, status: input.toStatus },
           link: `/projects/${projectId}/bugs?selected=${bugId}`,
         })) ?? [];
 
@@ -591,6 +596,7 @@ export class BugsService {
       actorId,
       entityCode: transitionEvent.code,
       message: `${transitionEvent.code} status changed to ${input.toStatus}`,
+      metadata: { entityCode: transitionEvent.code, status: input.toStatus },
       link: `/projects/${projectId}/bugs?selected=${bugId}`,
       recipientUserIds: transitionEvent.recipientUserIds,
     });

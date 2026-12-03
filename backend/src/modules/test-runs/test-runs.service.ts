@@ -267,6 +267,7 @@ export class TestRunsService {
           roles: ["BA", "QA", "ADMIN"],
           type: "TEST_RUN_COMPLETED",
           title: `${current.code} (${current.name}) marked ${input.status}`,
+          metadata: { entityCode: current.code, name: current.name, status: input.status },
           link: `/projects/${projectId}/test-runs/${runId}`,
         })) ?? [];
 
@@ -279,6 +280,7 @@ export class TestRunsService {
       actorId,
       entityCode: completedEvent.code,
       message: `${completedEvent.code} marked ${input.status}`,
+      metadata: { entityCode: completedEvent.code, status: input.status },
       link: `/projects/${projectId}/test-runs/${runId}`,
       recipientUserIds: completedEvent.recipientUserIds,
     });
@@ -393,6 +395,7 @@ export class TestRunsService {
       actorId,
       entityCode: runCode,
       message: `${runCode} test result updated to ${input.status}`,
+      metadata: { entityCode: runCode, resultStatus: input.status },
       link: `/projects/${projectId}/test-runs/${runId}`,
       recipientUserIds: [],
     });

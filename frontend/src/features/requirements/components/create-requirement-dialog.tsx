@@ -9,9 +9,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type CreateRequirementRequest, CreateRequirementSchema } from "@spectrace/shared";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -30,6 +31,9 @@ export function CreateRequirementDialog({
   onOpenChange,
   onCreated,
 }: CreateRequirementDialogProps) {
+  const t = useTranslations("requirements");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const createMutation = useCreateRequirement(projectId);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -60,7 +64,7 @@ export function CreateRequirementDialog({
       onOpenChange(false);
       onCreated?.(created.id);
     } catch (err) {
-      setServerError(err instanceof ApiClientError ? err.message : "Failed to create requirement");
+      setServerError(translateError(err));
     }
   };
 
@@ -68,10 +72,8 @@ export function CreateRequirementDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>New Requirement</DialogTitle>
-          <DialogDescription>
-            Creates a new requirement with an atomic code and immutable v1 snapshot.
-          </DialogDescription>
+          <DialogTitle>{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="mt-2 space-y-4">
@@ -83,13 +85,9 @@ export function CreateRequirementDialog({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="req-title">
-              Title
+              {t("titleLabel")}
             </label>
-            <Input
-              id="req-title"
-              placeholder="e.g. User authentication via JWT & Refresh Token"
-              {...register("title")}
-            />
+            <Input id="req-title" placeholder={t("titlePlaceholder")} {...register("title")} />
             {errors.title && <p className="mt-1 text-xs text-danger">{errors.title.message}</p>}
           </div>
 
@@ -99,31 +97,31 @@ export function CreateRequirementDialog({
                 className="mb-1 block text-xs font-medium text-secondary"
                 htmlFor="req-priority"
               >
-                Priority
+                {t("priorityLabel")}
               </label>
               <select
                 id="req-priority"
                 className="flex h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-accent"
                 {...register("priority")}
               >
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="HIGH">HIGH</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="LOW">LOW</option>
+                <option value="CRITICAL">{tCommon("enums.priority.CRITICAL")}</option>
+                <option value="HIGH">{tCommon("enums.priority.HIGH")}</option>
+                <option value="MEDIUM">{tCommon("enums.priority.MEDIUM")}</option>
+                <option value="LOW">{tCommon("enums.priority.LOW")}</option>
               </select>
             </div>
 
             <div>
               <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="req-status">
-                Initial Status
+                {t("statusLabel")}
               </label>
               <select
                 id="req-status"
                 className="flex h-9 w-full rounded-md border border-border-subtle bg-surface px-3 text-sm text-primary focus:outline-none focus:ring-2 focus:ring-accent"
                 {...register("status")}
               >
-                <option value="DRAFT">DRAFT</option>
-                <option value="REVIEW">REVIEW</option>
+                <option value="DRAFT">{tCommon("enums.requirementStatus.DRAFT")}</option>
+                <option value="REVIEW">{tCommon("enums.requirementStatus.REVIEW")}</option>
               </select>
             </div>
           </div>
@@ -133,12 +131,12 @@ export function CreateRequirementDialog({
               className="mb-1 block text-xs font-medium text-secondary"
               htmlFor="req-description"
             >
-              Description (Markdown)
+              {t("contentLabel")}
             </label>
             <textarea
               id="req-description"
               rows={4}
-              placeholder="Describe the requirement in Markdown..."
+              placeholder={t("contentPlaceholder")}
               className="w-full rounded-md border border-border-subtle bg-surface p-2.5 text-sm text-primary placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent"
               {...register("description")}
             />
@@ -149,7 +147,7 @@ export function CreateRequirementDialog({
 
           <div>
             <label className="mb-1 block text-xs font-medium text-secondary" htmlFor="req-ac">
-              Acceptance Criteria (Markdown, optional)
+              Acceptance Criteria (Markdown, {tCommon("optional")})
             </label>
             <textarea
               id="req-ac"
@@ -162,10 +160,10 @@ export function CreateRequirementDialog({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting || createMutation.isPending}>
-              {createMutation.isPending ? "Creating..." : "Create Requirement"}
+              {createMutation.isPending ? tCommon("creating") : t("createTitle")}
             </Button>
           </div>
         </form>

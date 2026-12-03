@@ -380,6 +380,7 @@ export class RequirementsRepository {
       projectId: string;
       type: NotificationType;
       title: string;
+      metadata?: Record<string, unknown> | null;
       link: string | null;
     }>,
     tx: DbOrTx,
@@ -392,6 +393,7 @@ export class RequirementsRepository {
         projectId: item.projectId,
         type: item.type,
         title: item.title,
+        metadata: item.metadata ?? null,
         link: item.link,
         isRead: false,
       })),

@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useRequirementsList } from "@/features/requirements/hooks/use-requirements";
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { Link2, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useLinkRequirement } from "../hooks/use-test-cases";
 
@@ -31,6 +32,9 @@ export function LinkRequirementModal({
   open,
   onOpenChange,
 }: LinkRequirementModalProps) {
+  const t = useTranslations("testCases");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const [search, setSearch] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const linkMutation = useLinkRequirement(projectId, tcId);
@@ -47,7 +51,7 @@ export function LinkRequirementModal({
       await linkMutation.mutateAsync(requirementId);
       onOpenChange(false);
     } catch (err) {
-      setLinkError(err instanceof ApiClientError ? err.message : "Failed to link requirement");
+      setLinkError(translateError(err));
     }
   };
 
@@ -55,10 +59,8 @@ export function LinkRequirementModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Link Requirement</DialogTitle>
-          <DialogDescription>
-            Select a requirement from this project to establish traceability.
-          </DialogDescription>
+          <DialogTitle>{t("linkRequirement")}</DialogTitle>
+          <DialogDescription>{t("selectRequirement")}</DialogDescription>
         </DialogHeader>
 
         <div className="mt-2 space-y-3">
@@ -73,16 +75,16 @@ export function LinkRequirementModal({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search requirements by code or title..."
+              placeholder={tCommon("search")}
               className="pl-8"
             />
           </div>
 
           <div className="max-h-64 divide-y divide-border-subtle overflow-y-auto rounded-md border border-border-subtle bg-canvas">
             {isLoading ? (
-              <div className="p-4 text-center text-xs text-muted">Loading requirements...</div>
+              <div className="p-4 text-center text-xs text-muted">{tCommon("loading")}</div>
             ) : !data || data.items.length === 0 ? (
-              <div className="p-4 text-center text-xs text-muted">No matching requirements</div>
+              <div className="p-4 text-center text-xs text-muted">{tCommon("none")}</div>
             ) : (
               data.items.map((req) => {
                 const isLinked = alreadyLinkedIds.includes(req.id);
@@ -105,7 +107,7 @@ export function LinkRequirementModal({
                       onClick={() => handleLink(req.id)}
                     >
                       <Link2 className="mr-1 h-3.5 w-3.5" />
-                      {isLinked ? "Linked" : "Link"}
+                      {isLinked ? "✓" : t("linkRequirement")}
                     </Button>
                   </div>
                 );

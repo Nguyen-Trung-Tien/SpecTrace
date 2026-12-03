@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 import { validateFrontendEnv } from "./src/lib/env";
 
 validateFrontendEnv();
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   output:
@@ -11,4 +14,4 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@spectrace/shared"],
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

@@ -1,12 +1,15 @@
 "use client";
 
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
 import { validateFrontendEnv } from "@/lib/env";
+import { useTranslateError, useTranslateZodIssue } from "@/lib/i18n-helpers";
 import { useAuthStore } from "@/stores/auth.store";
 import { type AuthTokenResponse, LoginRequestSchema } from "@spectrace/shared";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
@@ -21,6 +24,10 @@ const DEMO_ACCOUNTS = [
 const DEMO_PASSWORD = "Demo@123456";
 
 export default function LoginPage() {
+  const t = useTranslations("auth");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
+  const translateZodIssue = useTranslateZodIssue();
   const router = useRouter();
   const { user, setAuth } = useAuthStore();
   const [email, setEmail] = useState("");
@@ -40,7 +47,7 @@ export default function LoginPage() {
     setError(null);
     const parsed = LoginRequestSchema.safeParse({ email: loginEmail, password: loginPassword });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Invalid login input");
+      setError(translateZodIssue(parsed.error.issues[0]));
       return;
     }
 
@@ -50,11 +57,7 @@ export default function LoginPage() {
       setAuth(data.accessToken, data.user);
       router.replace("/projects");
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError("Unable to sign in. Please try again.");
-      }
+      setError(translateError(err, t("unableToSignIn")));
     } finally {
       setIsSubmitting(false);
     }
@@ -69,16 +72,19 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded bg-accent font-mono text-xs font-semibold text-white">
-              ST
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-primary">SpecTrace</span>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded bg-accent font-mono text-xs font-semibold text-white">
+                ST
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-primary">
+                {tCommon("appName")}
+              </span>
+            </div>
+            <LanguageSwitcher />
           </div>
-          <CardTitle className="text-xl">Sign in to your workspace</CardTitle>
-          <CardDescription>
-            End-to-End Requirement, Test Case, Run &amp; Bug Traceability
-          </CardDescription>
+          <CardTitle className="text-xl">{t("signInTitle")}</CardTitle>
+          <CardDescription>{t("signInDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -90,12 +96,12 @@ export default function LoginPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-xs font-medium text-secondary">
-                Email
+                {t("email")}
               </label>
               <Input
                 id="email"
                 type="email"
-                placeholder="name@company.com"
+                placeholder={t("emailPlaceholder")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -104,7 +110,7 @@ export default function LoginPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="password" className="text-xs font-medium text-secondary">
-                Password
+                {t("password")}
               </label>
               <Input
                 id="password"
@@ -117,13 +123,13 @@ export default function LoginPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Signing in..." : "Sign In"}
+              {isSubmitting ? t("signingIn") : t("signIn")}
             </Button>
           </form>
 
           {enableDemoLogin && (
             <div className="mt-5 border-t border-border-subtle pt-4">
-              <p className="mb-2.5 text-xs font-medium text-secondary">Quick Login as Demo User</p>
+              <p className="mb-2.5 text-xs font-medium text-secondary">{t("quickDemoLogin")}</p>
               <div className="grid grid-cols-2 gap-2">
                 {DEMO_ACCOUNTS.map((demo) => (
                   <Button
@@ -134,7 +140,7 @@ export default function LoginPage() {
                     disabled={isSubmitting}
                     onClick={() => void performLogin(demo.email, DEMO_PASSWORD)}
                   >
-                    Demo {demo.label}
+                    {t("demoLabel", { role: demo.label })}
                   </Button>
                 ))}
               </div>
@@ -142,9 +148,9 @@ export default function LoginPage() {
           )}
 
           <p className="mt-5 text-center text-xs text-secondary">
-            Don&apos;t have an account?{" "}
+            {t("noAccount")}{" "}
             <Link href="/register" className="font-medium text-accent hover:underline">
-              Create account
+              {t("createAccountLink")}
             </Link>
           </p>
         </CardContent>

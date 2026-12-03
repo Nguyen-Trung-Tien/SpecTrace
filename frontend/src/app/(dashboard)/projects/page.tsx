@@ -13,14 +13,20 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { useTranslateError, useTranslateZodIssue } from "@/lib/i18n-helpers";
 import { CreateProjectSchema, type ProjectDetail, type ProjectSummary } from "@spectrace/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FolderPlus, Settings, Users } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 export default function ProjectsPage() {
+  const t = useTranslations("projects");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
+  const translateZodIssue = useTranslateZodIssue();
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [key, setKey] = useState("");
@@ -51,7 +57,7 @@ export default function ProjectsPage() {
       setFormError(null);
     },
     onError: (err) => {
-      setFormError(err instanceof ApiClientError ? err.message : "Failed to create project");
+      setFormError(translateError(err));
     },
   });
 
@@ -64,7 +70,7 @@ export default function ProjectsPage() {
       description: description.trim() ? description.trim() : undefined,
     });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Invalid project input");
+      setFormError(translateZodIssue(parsed.error.issues[0]));
       return;
     }
     createMutation.mutate({
@@ -75,29 +81,25 @@ export default function ProjectsPage() {
   };
 
   return (
-    <AppShell breadcrumb="Projects">
+    <AppShell breadcrumb={t("title")}>
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-primary">Projects</h1>
-            <p className="mt-1 text-sm text-secondary">
-              Select a workspace or create a new project to manage RBAC members.
-            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+            <p className="mt-1 text-sm text-secondary">{t("subtitle")}</p>
           </div>
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button>
                 <FolderPlus className="h-4 w-4" />
-                New Project
+                {t("newProject")}
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Create Project</DialogTitle>
-                <DialogDescription>
-                  You will be automatically assigned as the project ADMIN.
-                </DialogDescription>
+                <DialogTitle>{t("createTitle")}</DialogTitle>
+                <DialogDescription>{t("createDescription")}</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleCreate} className="space-y-4">
                 {formError && (
@@ -107,7 +109,7 @@ export default function ProjectsPage() {
                 )}
                 <div className="space-y-1.5">
                   <label htmlFor="projectKey" className="text-xs font-medium text-secondary">
-                    Project Key (e.g. SPC, PAY)
+                    {t("keyLabel")}
                   </label>
                   <Input
                     id="projectKey"
@@ -121,11 +123,11 @@ export default function ProjectsPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="projectName" className="text-xs font-medium text-secondary">
-                    Project Name
+                    {t("nameLabel")}
                   </label>
                   <Input
                     id="projectName"
-                    placeholder="SpecTrace Core"
+                    placeholder={t("namePlaceholder")}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     required
@@ -133,21 +135,21 @@ export default function ProjectsPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label htmlFor="projectDesc" className="text-xs font-medium text-secondary">
-                    Description (optional)
+                    {t("descriptionLabel")}
                   </label>
                   <Input
                     id="projectDesc"
-                    placeholder="Short description of the workspace"
+                    placeholder={t("descriptionPlaceholder")}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
-                    Cancel
+                    {tCommon("cancel")}
                   </Button>
                   <Button type="submit" disabled={createMutation.isPending}>
-                    {createMutation.isPending ? "Creating..." : "Create Project"}
+                    {createMutation.isPending ? tCommon("creating") : t("createTitle")}
                   </Button>
                 </div>
               </form>
@@ -171,11 +173,9 @@ export default function ProjectsPage() {
         {isError && (
           <Card>
             <CardContent className="flex items-center justify-between p-5">
-              <p className="text-sm text-danger">
-                {error instanceof ApiClientError ? error.message : "Failed to load projects"}
-              </p>
+              <p className="text-sm text-danger">{translateError(error, t("loadError"))}</p>
               <Button variant="secondary" size="sm" onClick={() => void refetch()}>
-                Retry
+                {tCommon("retry")}
               </Button>
             </CardContent>
           </Card>
@@ -185,10 +185,8 @@ export default function ProjectsPage() {
         {!isLoading && !isError && projects?.length === 0 && (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-              <p className="text-sm font-medium text-primary">No projects yet</p>
-              <p className="mt-1 text-xs text-secondary">
-                Create your first project or ask a Project Admin to invite you.
-              </p>
+              <p className="text-sm font-medium text-primary">{t("emptyTitle")}</p>
+              <p className="mt-1 text-xs text-secondary">{t("emptyDescription")}</p>
             </CardContent>
           </Card>
         )}
@@ -209,18 +207,18 @@ export default function ProjectsPage() {
                   </div>
                   <CardTitle className="pt-2">{project.name}</CardTitle>
                   <CardDescription className="line-clamp-2">
-                    {project.description ?? "No description provided."}
+                    {project.description ?? tCommon("none")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center justify-between border-t border-border-subtle pt-3">
                   <span className="flex items-center gap-1.5 text-xs text-secondary">
                     <Users className="h-3.5 w-3.5" />
-                    {project.memberCount} {project.memberCount === 1 ? "member" : "members"}
+                    {t("memberCount", { count: project.memberCount })}
                   </span>
                   <Button asChild variant="secondary" size="sm">
                     <Link href={`/projects/${project.id}/settings`}>
                       <Settings className="h-3.5 w-3.5" />
-                      Manage &amp; RBAC
+                      {t("settingsTitle")}
                     </Link>
                   </Button>
                 </CardContent>

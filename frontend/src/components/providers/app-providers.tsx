@@ -1,5 +1,6 @@
 "use client";
 
+import { TIMEZONE_COOKIE, isValidTimeZone } from "@/i18n/config";
 import { refreshSessionWithMutex } from "@/lib/api-client";
 import { useAuthStore } from "@/stores/auth.store";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -44,6 +45,17 @@ export function AppProviders({ children }: { children: ReactNode }) {
     const initial: Theme = saved === "light" ? "light" : "dark";
     setTheme(initial);
     document.documentElement.setAttribute("data-theme", initial);
+  }, []);
+
+  useEffect(() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (isValidTimeZone(tz) && !document.cookie.includes(`${TIMEZONE_COOKIE}=`)) {
+        document.cookie = `${TIMEZONE_COOKIE}=${encodeURIComponent(tz)}; Path=/; Max-Age=31536000; SameSite=Lax`;
+      }
+    } catch {
+      // Ignore if Intl is unavailable
+    }
   }, []);
 
   useEffect(() => {

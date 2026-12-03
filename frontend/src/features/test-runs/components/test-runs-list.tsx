@@ -7,6 +7,7 @@ import { apiClient } from "@/lib/api-client";
 import type { ProjectSummary } from "@spectrace/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Play, Plus, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -22,6 +23,7 @@ const RUN_STATUS_VARIANTS: Record<TestRunStatus, BadgeProps["variant"]> = {
 };
 
 export function TestRunProgressBar({ counts }: { counts: TestRunCounts }) {
+  const tCommon = useTranslations("common");
   const total = counts.total || 1;
   const passPct = (counts.pass / total) * 100;
   const failPct = (counts.fail / total) * 100;
@@ -37,15 +39,23 @@ export function TestRunProgressBar({ counts }: { counts: TestRunCounts }) {
         {skippedPct > 0 && <div className="bg-secondary/50" style={{ width: `${skippedPct}%` }} />}
       </div>
       <div className="flex items-center gap-2 text-[11px] text-secondary">
-        <span className="text-success">{counts.pass} Pass</span>
-        <span className="text-danger">{counts.fail} Fail</span>
-        <span>{counts.untested} Untested</span>
+        <span className="text-success">
+          {counts.pass} {tCommon("enums.testResultStatus.PASS")}
+        </span>
+        <span className="text-danger">
+          {counts.fail} {tCommon("enums.testResultStatus.FAIL")}
+        </span>
+        <span>
+          {counts.untested} {tCommon("enums.testResultStatus.UNTESTED")}
+        </span>
       </div>
     </div>
   );
 }
 
 export function TestRunsList({ projectId }: { projectId: string }) {
+  const t = useTranslations("testRuns");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -86,16 +96,14 @@ export function TestRunsList({ projectId }: { projectId: string }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">Test Runs</h1>
-          <p className="text-xs text-secondary">
-            Execute frozen test case snapshots and report defects directly from failures.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+          <p className="text-xs text-secondary">{t("subtitle")}</p>
         </div>
 
         {canCreate && (
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
-            New Test Run
+            {t("newTestRun")}
           </Button>
         )}
       </div>
@@ -107,7 +115,7 @@ export function TestRunsList({ projectId }: { projectId: string }) {
           <Input
             value={q}
             onChange={(e) => updateParams({ q: e.target.value, page: "1" })}
-            placeholder="Search by SPC-TR-XXX or run name..."
+            placeholder={tCommon("search")}
             className="pl-8"
           />
         </div>
@@ -117,11 +125,11 @@ export function TestRunsList({ projectId }: { projectId: string }) {
           onChange={(e) => updateParams({ status: e.target.value, page: "1" })}
           className="h-9 rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
         >
-          <option value="">All Statuses</option>
-          <option value="PLANNED">PLANNED</option>
-          <option value="IN_PROGRESS">IN_PROGRESS</option>
-          <option value="COMPLETED">COMPLETED</option>
-          <option value="ABORTED">ABORTED</option>
+          <option value="">{tCommon("all")}</option>
+          <option value="PLANNED">{tCommon("enums.testRunStatus.PLANNED")}</option>
+          <option value="IN_PROGRESS">{tCommon("enums.testRunStatus.IN_PROGRESS")}</option>
+          <option value="COMPLETED">{tCommon("enums.testRunStatus.COMPLETED")}</option>
+          <option value="ABORTED">{tCommon("enums.testRunStatus.ABORTED")}</option>
         </select>
       </div>
 
@@ -133,22 +141,15 @@ export function TestRunsList({ projectId }: { projectId: string }) {
         </div>
       ) : isError ? (
         <div className="rounded-lg border border-danger/40 bg-danger-bg p-6 text-center">
-          <p className="text-sm font-medium text-danger">Failed to load test runs.</p>
+          <p className="text-sm font-medium text-danger">{tCommon("somethingWentWrong")}</p>
           <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
-            Retry
+            {tCommon("retry")}
           </Button>
         </div>
       ) : runs.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-subtle bg-surface py-12 text-center">
           <Play className="mb-2 h-8 w-8 text-secondary" />
-          <p className="text-sm font-medium text-primary">
-            {q || status ? "No test runs match your filters" : "No test runs yet"}
-          </p>
-          <p className="mt-1 text-xs text-secondary">
-            {q || status
-              ? "Try adjusting your search or status filter."
-              : "Create your first Test Run to execute test cases."}
-          </p>
+          <p className="text-sm font-medium text-primary">{t("emptyTitle")}</p>
         </div>
       ) : (
         <>
@@ -157,22 +158,22 @@ export function TestRunsList({ projectId }: { projectId: string }) {
               <thead>
                 <tr className="border-b border-border-subtle bg-elevated/60">
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Code
+                    {t("codeColumn")}
                   </th>
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Name
+                    {t("nameColumn")}
                   </th>
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Status
+                    {t("statusColumn")}
                   </th>
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Environment
+                    {t("environmentColumn")}
                   </th>
                   <th className="w-56 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Progress
+                    {t("progressColumn")}
                   </th>
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Created By
+                    {t("createdColumn")}
                   </th>
                 </tr>
               </thead>
@@ -202,7 +203,7 @@ export function TestRunsList({ projectId }: { projectId: string }) {
                     <td className="px-4 py-3 font-medium text-primary">{run.name}</td>
                     <td className="px-4 py-3">
                       <Badge variant={RUN_STATUS_VARIANTS[run.status]}>
-                        {run.status.replace("_", " ")}
+                        {tCommon(`enums.testRunStatus.${run.status}`)}
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-xs text-secondary">{run.environment ?? "—"}</td>
@@ -219,7 +220,7 @@ export function TestRunsList({ projectId }: { projectId: string }) {
           {pagination && pagination.totalPages > 1 && (
             <div className="flex items-center justify-between text-xs text-secondary">
               <span>
-                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+                {tCommon("pageOf", { page: pagination.page, totalPages: pagination.totalPages })}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -228,7 +229,7 @@ export function TestRunsList({ projectId }: { projectId: string }) {
                   disabled={!pagination.hasPrevPage}
                   onClick={() => updateParams({ page: String(page - 1) })}
                 >
-                  Previous
+                  {tCommon("previous")}
                 </Button>
                 <Button
                   size="sm"
@@ -236,7 +237,7 @@ export function TestRunsList({ projectId }: { projectId: string }) {
                   disabled={!pagination.hasNextPage}
                   onClick={() => updateParams({ page: String(page + 1) })}
                 >
-                  Next
+                  {tCommon("next")}
                 </Button>
               </div>
             </div>

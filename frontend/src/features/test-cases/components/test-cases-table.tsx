@@ -4,10 +4,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiClient } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import type { ProjectDetail, TestCaseSummary } from "@spectrace/shared";
 import { useQuery } from "@tanstack/react-query";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { AlertTriangle, Plus, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { useTestCasesList } from "../hooks/use-test-cases";
@@ -19,6 +21,9 @@ interface TestCasesTableProps {
 }
 
 export function TestCasesTable({ projectId }: TestCasesTableProps) {
+  const t = useTranslations("testCases");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -68,52 +73,52 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
     () => [
       {
         accessorKey: "code",
-        header: "Code",
+        header: t("codeColumn"),
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-accent">{row.original.code}</span>
         ),
       },
       {
         accessorKey: "title",
-        header: "Title",
+        header: t("titleColumn"),
         cell: ({ row }) => <span className="font-medium text-primary">{row.original.title}</span>,
       },
       {
         accessorKey: "status",
-        header: "Status",
+        header: t("statusColumn"),
         cell: ({ row }) => {
           const s = row.original.status;
           if (s === "NEEDS_REVIEW") {
             return (
               <Badge variant="warning" className="gap-1 font-semibold">
                 <AlertTriangle className="h-3 w-3" />
-                NEEDS_REVIEW
+                {tCommon(`enums.testCaseStatus.${s}`)}
               </Badge>
             );
           }
           const variant = s === "READY" ? "success" : "neutral";
-          return <Badge variant={variant}>{s}</Badge>;
+          return <Badge variant={variant}>{tCommon(`enums.testCaseStatus.${s}`)}</Badge>;
         },
       },
       {
         accessorKey: "priority",
-        header: "Priority",
+        header: t("priorityColumn"),
         cell: ({ row }) => {
           const p = row.original.priority;
           const variant = p === "CRITICAL" ? "danger" : p === "HIGH" ? "warning" : "neutral";
-          return <Badge variant={variant}>{p}</Badge>;
+          return <Badge variant={variant}>{tCommon(`enums.priority.${p}`)}</Badge>;
         },
       },
       {
         accessorKey: "stepCount",
-        header: "Steps",
+        header: t("stepsColumn"),
         cell: ({ row }) => (
           <span className="font-mono text-xs text-secondary">{row.original.stepCount}</span>
         ),
       },
       {
         accessorKey: "linkedRequirementCount",
-        header: "Linked Reqs",
+        header: t("linksColumn"),
         cell: ({ row }) => (
           <span className="font-mono text-xs text-secondary">
             {row.original.linkedRequirementCount}
@@ -121,7 +126,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
         ),
       },
     ],
-    [],
+    [t, tCommon],
   );
 
   const table = useReactTable({
@@ -136,10 +141,8 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-primary">Test Cases</h1>
-          <p className="text-xs text-muted">
-            Structured test steps, requirement traceability links, and impact review queue.
-          </p>
+          <h1 className="text-xl font-semibold text-primary">{t("title")}</h1>
+          <p className="text-xs text-muted">{t("subtitle")}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -152,12 +155,12 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
             }
           >
             <AlertTriangle className="mr-1.5 h-4 w-4" />
-            Needs Review Queue
+            {t("needsReviewFilter")}
           </Button>
           {canEdit && (
             <Button onClick={() => setCreateOpen(true)}>
               <Plus className="mr-1.5 h-4 w-4" />
-              New Test Case
+              {t("newTestCase")}
             </Button>
           )}
         </div>
@@ -170,7 +173,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
           <Input
             value={q}
             onChange={(e) => updateParams({ q: e.target.value, page: "1" })}
-            placeholder="Search by code or title..."
+            placeholder={t("searchPlaceholder")}
             className="pl-8"
           />
         </div>
@@ -180,11 +183,11 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
           onChange={(e) => updateParams({ status: e.target.value, page: "1" })}
           className="h-9 rounded-md border border-border-subtle bg-canvas px-2.5 text-xs text-primary"
         >
-          <option value="">All Statuses</option>
-          <option value="DRAFT">DRAFT</option>
-          <option value="READY">READY</option>
-          <option value="NEEDS_REVIEW">NEEDS_REVIEW</option>
-          <option value="DEPRECATED">DEPRECATED</option>
+          <option value="">{t("allStatuses")}</option>
+          <option value="DRAFT">{tCommon("enums.testCaseStatus.DRAFT")}</option>
+          <option value="READY">{tCommon("enums.testCaseStatus.READY")}</option>
+          <option value="NEEDS_REVIEW">{tCommon("enums.testCaseStatus.NEEDS_REVIEW")}</option>
+          <option value="DEPRECATED">{tCommon("enums.testCaseStatus.DEPRECATED")}</option>
         </select>
 
         <select
@@ -192,11 +195,11 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
           onChange={(e) => updateParams({ priority: e.target.value, page: "1" })}
           className="h-9 rounded-md border border-border-subtle bg-canvas px-2.5 text-xs text-primary"
         >
-          <option value="">All Priorities</option>
-          <option value="CRITICAL">CRITICAL</option>
-          <option value="HIGH">HIGH</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="LOW">LOW</option>
+          <option value="">{tCommon("all")}</option>
+          <option value="CRITICAL">{tCommon("enums.priority.CRITICAL")}</option>
+          <option value="HIGH">{tCommon("enums.priority.HIGH")}</option>
+          <option value="MEDIUM">{tCommon("enums.priority.MEDIUM")}</option>
+          <option value="LOW">{tCommon("enums.priority.LOW")}</option>
         </select>
 
         {hasFilters && (
@@ -205,7 +208,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
             size="sm"
             onClick={() => updateParams({ q: null, status: null, priority: null, page: "1" })}
           >
-            Reset
+            {tCommon("resetFilters")}
           </Button>
         )}
       </div>
@@ -219,20 +222,15 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
         </div>
       ) : isError ? (
         <div className="rounded-lg border border-danger/40 bg-danger-bg p-6 text-center text-sm text-danger">
-          <p>{error instanceof Error ? error.message : "Failed to load test cases"}</p>
+          <p>{translateError(error)}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>
-            Retry
+            {tCommon("retry")}
           </Button>
         </div>
       ) : !data || data.items.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border-subtle bg-surface p-10 text-center">
           <p className="text-sm font-medium text-primary">
-            {hasFilters ? "No test cases match your filters" : "No test cases created yet"}
-          </p>
-          <p className="mt-1 text-xs text-muted">
-            {hasFilters
-              ? "Try clearing or adjusting your search filters."
-              : "Create your first test case to begin verifying requirements."}
+            {hasFilters ? t("emptyFiltered") : t("emptyTitle")}
           </p>
           {hasFilters ? (
             <Button
@@ -241,13 +239,13 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
               className="mt-4"
               onClick={() => updateParams({ q: null, status: null, priority: null, page: "1" })}
             >
-              Clear Filters
+              {tCommon("resetFilters")}
             </Button>
           ) : (
             canEdit && (
               <Button size="sm" className="mt-4" onClick={() => setCreateOpen(true)}>
                 <Plus className="mr-1.5 h-4 w-4" />
-                Create Test Case
+                {t("newTestCase")}
               </Button>
             )
           )}
@@ -294,8 +292,10 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
 
           <div className="flex items-center justify-between border-t border-border-subtle px-4 py-2.5 text-xs text-muted">
             <span>
-              Page {data.pagination.page} of {Math.max(1, data.pagination.totalPages)} (
-              {data.pagination.total} total)
+              {tCommon("pageOf", {
+                page: data.pagination.page,
+                totalPages: Math.max(1, data.pagination.totalPages),
+              })}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -304,7 +304,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
                 disabled={!data.pagination.hasPrevPage}
                 onClick={() => updateParams({ page: String(page - 1) })}
               >
-                Previous
+                {tCommon("previous")}
               </Button>
               <Button
                 variant="outline"
@@ -312,7 +312,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
                 disabled={!data.pagination.hasNextPage}
                 onClick={() => updateParams({ page: String(page + 1) })}
               >
-                Next
+                {tCommon("next")}
               </Button>
             </div>
           </div>

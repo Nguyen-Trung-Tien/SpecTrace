@@ -2,7 +2,9 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { AlertTriangle, Bug, CheckCircle2, FileCheck2, ShieldAlert } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -26,6 +28,9 @@ const CHART_TOOLTIP_STYLE = {
 };
 
 export function DashboardView({ projectId }: { projectId: string }) {
+  const t = useTranslations("dashboard");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const { data, isLoading, isError, error } = useDashboardMetrics(projectId);
   const [mounted, setMounted] = useState(false);
 
@@ -52,7 +57,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
   if (isError || !data) {
     return (
       <div className="rounded-lg border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
-        {error instanceof Error ? error.message : "Failed to load project dashboard metrics."}
+        {translateError(error)}
       </div>
     );
   }
@@ -63,16 +68,14 @@ export function DashboardView({ projectId }: { projectId: string }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">Quality Dashboard</h1>
-          <p className="text-xs text-secondary">
-            Real-time requirement coverage, test execution pass rates, and defect health.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+          <p className="text-xs text-secondary">{t("subtitle")}</p>
         </div>
         <Link
           href={`/projects/${projectId}/traceability`}
           className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-primary transition-colors hover:bg-hover"
         >
-          Open Traceability Matrix →
+          {t("viewMatrix")} →
         </Link>
       </div>
 
@@ -81,24 +84,21 @@ export function DashboardView({ projectId }: { projectId: string }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-medium text-secondary">
-              Requirement Coverage
+              {t("testCoverage")}
             </CardTitle>
             <FileCheck2 className="h-4 w-4 text-accent" />
           </CardHeader>
           <CardContent>
             <div className="font-mono text-2xl font-bold text-primary">{kpis.coveragePercent}%</div>
             <p className="mt-1 text-xs text-muted">
-              {kpis.coveredRequirements} / {kpis.targetRequirements} Approved/Review reqs covered (
-              {kpis.totalRequirements} total)
+              {kpis.coveredRequirements} / {kpis.targetRequirements} ({kpis.totalRequirements})
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-secondary">
-              Latest Run Pass Rate
-            </CardTitle>
+            <CardTitle className="text-xs font-medium text-secondary">{t("passRate")}</CardTitle>
             <CheckCircle2 className="h-4 w-4 text-success" />
           </CardHeader>
           <CardContent>
@@ -106,9 +106,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
               {kpis.latestRunPassRate !== null ? `${kpis.latestRunPassRate}%` : "—"}
             </div>
             <p className="mt-1 text-xs text-muted">
-              {kpis.latestRunCode
-                ? `Latest run: ${kpis.latestRunCode}`
-                : "No test runs executed yet"}
+              {kpis.latestRunCode ? kpis.latestRunCode : tCommon("none")}
             </p>
           </CardContent>
         </Card>
@@ -116,7 +114,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-xs font-medium text-secondary">
-              Needs Review (Stale)
+              {t("needsReviewCount")}
             </CardTitle>
             <AlertTriangle className="h-4 w-4 text-warning" />
           </CardHeader>
@@ -124,15 +122,15 @@ export function DashboardView({ projectId }: { projectId: string }) {
             <div className="font-mono text-2xl font-bold text-primary">
               {kpis.needsReviewTestCases}
             </div>
-            <p className="mt-1 text-xs text-muted">
-              Out of {kpis.totalTestCases} active test cases
-            </p>
+            <p className="mt-1 text-xs text-muted">/ {kpis.totalTestCases}</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-medium text-secondary">Open Bugs</CardTitle>
+            <CardTitle className="text-xs font-medium text-secondary">
+              {t("openBugsCount")}
+            </CardTitle>
             <Bug className="h-4 w-4 text-danger" />
           </CardHeader>
           <CardContent>
@@ -143,7 +141,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
               {kpis.criticalOrBlockerBugsCount > 0 && (
                 <Badge variant="danger" className="gap-1 font-mono text-[10px]">
                   <ShieldAlert className="h-3 w-3" />
-                  {kpis.criticalOrBlockerBugsCount} Blocker/Critical
+                  {kpis.criticalOrBlockerBugsCount}
                 </Badge>
               )}
             </div>
@@ -156,9 +154,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-semibold">
-              Test Execution Trend (Recent Runs)
-            </CardTitle>
+            <CardTitle className="text-sm font-semibold">{t("passRate")}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             {mounted && executionTrend.length > 0 ? (
@@ -179,12 +175,27 @@ export function DashboardView({ projectId }: { projectId: string }) {
                   />
                   <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                   <Legend wrapperStyle={{ fontSize: "11px" }} />
-                  <Bar dataKey="pass" name="Pass" stackId="a" fill="var(--status-success)" />
-                  <Bar dataKey="fail" name="Fail" stackId="a" fill="var(--status-danger)" />
-                  <Bar dataKey="blocked" name="Blocked" stackId="a" fill="var(--status-blocked)" />
+                  <Bar
+                    dataKey="pass"
+                    name={tCommon("enums.testResultStatus.PASS")}
+                    stackId="a"
+                    fill="var(--status-success)"
+                  />
+                  <Bar
+                    dataKey="fail"
+                    name={tCommon("enums.testResultStatus.FAIL")}
+                    stackId="a"
+                    fill="var(--status-danger)"
+                  />
+                  <Bar
+                    dataKey="blocked"
+                    name={tCommon("enums.testResultStatus.BLOCKED")}
+                    stackId="a"
+                    fill="var(--status-blocked)"
+                  />
                   <Bar
                     dataKey="untested"
-                    name="Untested"
+                    name={tCommon("enums.testResultStatus.UNTESTED")}
                     stackId="a"
                     fill="var(--status-neutral)"
                   />
@@ -192,7 +203,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
               </ResponsiveContainer>
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-muted">
-                No test run execution data yet.
+                {tCommon("none")}
               </div>
             )}
           </CardContent>
@@ -200,7 +211,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm font-semibold">Bugs by Severity</CardTitle>
+            <CardTitle className="text-sm font-semibold">{t("bugsBySeverity")}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             {mounted ? (
@@ -224,13 +235,13 @@ export function DashboardView({ projectId }: { projectId: string }) {
                   <Legend wrapperStyle={{ fontSize: "11px" }} />
                   <Bar
                     dataKey="openCount"
-                    name="Open"
+                    name={tCommon("enums.bugStatus.OPEN")}
                     fill="var(--status-danger)"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="totalCount"
-                    name="Total"
+                    name={tCommon("all")}
                     fill="var(--accent-primary)"
                     radius={[4, 4, 0, 0]}
                   />
@@ -243,7 +254,7 @@ export function DashboardView({ projectId }: { projectId: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm font-semibold">Requirement Coverage by Priority</CardTitle>
+          <CardTitle className="text-sm font-semibold">{t("testCoverage")}</CardTitle>
         </CardHeader>
         <CardContent className="h-64">
           {mounted ? (

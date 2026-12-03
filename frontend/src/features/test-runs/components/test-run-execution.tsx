@@ -4,7 +4,8 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CreateBugFromResultDrawer } from "@/features/bugs/components/create-bug-dialog";
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 import type { ProjectSummary } from "@spectrace/shared";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import {
   MinusCircle,
   XCircle,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useCompleteTestRun, useRecordTestResult, useTestRunDetail } from "../hooks/use-test-runs";
@@ -37,6 +39,9 @@ const RESULT_BADGES: Record<TestResultStatus, BadgeProps["variant"]> = {
 };
 
 export function TestRunExecution({ projectId, runId }: { projectId: string; runId: string }) {
+  const t = useTranslations("testRuns");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const { data: run, isLoading, isError, refetch } = useTestRunDetail(projectId, runId);
   const recordResult = useRecordTestResult(projectId, runId);
   const completeRun = useCompleteTestRun(projectId, runId);
@@ -101,9 +106,9 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
   if (isError || !run) {
     return (
       <div className="rounded-lg border border-danger/40 bg-danger-bg p-6 text-center">
-        <p className="text-sm font-medium text-danger">Failed to load test run.</p>
+        <p className="text-sm font-medium text-danger">{tCommon("somethingWentWrong")}</p>
         <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
-          Retry
+          {tCommon("retry")}
         </Button>
       </div>
     );
@@ -141,7 +146,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
         },
       });
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : "Failed to record test result");
+      setActionError(translateError(err));
     }
   };
 
@@ -150,7 +155,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
     try {
       await completeRun.mutateAsync({ status });
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : "Failed to close test run");
+      setActionError(translateError(err));
     }
   };
 
@@ -171,10 +176,12 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
               className="inline-flex items-center gap-1 text-xs text-secondary hover:text-primary"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Test Runs
+              {t("title")}
             </Link>
             <span className="font-mono text-xs font-semibold text-accent">{run.code}</span>
-            <Badge variant={isClosed ? "neutral" : "info"}>{run.status.replace("_", " ")}</Badge>
+            <Badge variant={isClosed ? "neutral" : "info"}>
+              {tCommon(`enums.testRunStatus.${run.status}`)}
+            </Badge>
           </div>
           <h1 className="text-lg font-semibold text-primary">{run.name}</h1>
         </div>
@@ -192,14 +199,14 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                 disabled={completeRun.isPending}
                 onClick={() => void handleComplete("ABORTED")}
               >
-                Abort
+                {t("abortRun")}
               </Button>
               <Button
                 size="sm"
                 disabled={completeRun.isPending}
                 onClick={() => void handleComplete("COMPLETED")}
               >
-                Complete Run
+                {t("completeRun")}
               </Button>
             </div>
           )}
@@ -209,7 +216,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
       {isClosed && (
         <div className="flex items-center gap-2 rounded-md border border-border-subtle bg-elevated px-3 py-2 text-xs text-secondary">
           <Lock className="h-3.5 w-3.5" />
-          This Test Run is {run.status} and locked for further result modifications.
+          {t("lockedBanner", { status: tCommon(`enums.testRunStatus.${run.status}`) })}
         </div>
       )}
 
@@ -221,9 +228,9 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
 
       {createdBugNotice && (
         <div className="flex items-center justify-between rounded-md border border-success/40 bg-success-bg px-3 py-2 text-xs text-success">
-          <span>Created bug {createdBugNotice} linked to this failed test result.</span>
+          <span>{t("bugCreatedFromResult", { code: createdBugNotice })}</span>
           <Link href={`/projects/${projectId}/bugs`} className="font-semibold underline">
-            View Bugs Board
+            {tCommon("next")} →
           </Link>
         </div>
       )}
@@ -252,7 +259,9 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     {res.testCaseSnapshot.title}
                   </div>
                 </div>
-                <Badge variant={RESULT_BADGES[res.status]}>{res.status}</Badge>
+                <Badge variant={RESULT_BADGES[res.status]}>
+                  {tCommon(`enums.testResultStatus.${res.status}`)}
+                </Badge>
               </button>
             );
           })}
@@ -269,7 +278,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                       {activeResult.testCaseSnapshot.code}
                     </span>
                     <Badge variant={RESULT_BADGES[activeResult.status]}>
-                      {activeResult.status}
+                      {tCommon(`enums.testResultStatus.${activeResult.status}`)}
                     </Badge>
                   </div>
                   <h2 className="mt-1 text-base font-semibold text-primary">
@@ -277,7 +286,6 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                   </h2>
                   {activeResult.testCaseSnapshot.preconditions && (
                     <p className="mt-1 text-xs text-secondary">
-                      <span className="font-medium">Preconditions:</span>{" "}
                       {activeResult.testCaseSnapshot.preconditions}
                     </p>
                   )}
@@ -290,7 +298,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     onClick={() => setBugDrawerResult(activeResult)}
                   >
                     <Bug className="mr-1.5 h-4 w-4" />
-                    Report Bug
+                    {t("createBugFromFailure")}
                   </Button>
                 )}
               </div>
@@ -298,7 +306,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
               {/* Linked Bugs if any */}
               {activeResult.linkedBugs.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-canvas p-2.5 text-xs">
-                  <span className="font-medium text-secondary">Linked Bugs:</span>
+                  <span className="font-medium text-secondary">{t("linkedBugs")}:</span>
                   {activeResult.linkedBugs.map((b) => (
                     <Link
                       key={b.id}
@@ -325,11 +333,9 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="space-y-1">
                           <div className="text-xs font-semibold text-primary">
-                            Step {step.order}: {step.action}
+                            {t("stepNumber", { order: step.order })}: {step.action}
                           </div>
-                          <div className="text-xs text-secondary">
-                            <span className="font-medium">Expected:</span> {step.expectedResult}
-                          </div>
+                          <div className="text-xs text-secondary">{step.expectedResult}</div>
                         </div>
 
                         {canExecute && !isClosed && (
@@ -379,14 +385,14 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     htmlFor="exec-notes"
                     className="mb-1 block text-xs font-medium text-secondary"
                   >
-                    Execution Notes
+                    {t("actualNotesLabel")}
                   </label>
                   <Input
                     id="exec-notes"
                     value={actualNotes}
                     disabled={isClosed || !canExecute}
                     onChange={(e) => setActualNotes(e.target.value)}
-                    placeholder="Overall notes, error logs, or HTTP status..."
+                    placeholder={t("actualNotesPlaceholder")}
                   />
                 </div>
                 <div>
@@ -394,14 +400,14 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     htmlFor="exec-env"
                     className="mb-1 block text-xs font-medium text-secondary"
                   >
-                    Environment
+                    {t("environmentLabel")}
                   </label>
                   <Input
                     id="exec-env"
                     value={environment}
                     disabled={isClosed || !canExecute}
                     onChange={(e) => setEnvironment(e.target.value)}
-                    placeholder="staging"
+                    placeholder={t("environmentPlaceholder")}
                   />
                 </div>
               </div>
@@ -416,7 +422,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     onClick={() => void handleGrade("SKIPPED")}
                   >
                     <MinusCircle className="mr-1.5 h-4 w-4" />
-                    Skip
+                    {tCommon("enums.testResultStatus.SKIPPED")}
                   </Button>
                   <Button
                     size="sm"
@@ -425,7 +431,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     onClick={() => void handleGrade("BLOCKED")}
                   >
                     <CircleSlash className="mr-1.5 h-4 w-4 text-warning" />
-                    Blocked
+                    {tCommon("enums.testResultStatus.BLOCKED")}
                   </Button>
                   <Button
                     size="sm"
@@ -434,7 +440,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     onClick={() => void handleGrade("FAIL")}
                   >
                     <XCircle className="mr-1.5 h-4 w-4" />
-                    Fail
+                    {tCommon("enums.testResultStatus.FAIL")}
                   </Button>
                   <Button
                     size="sm"
@@ -442,7 +448,7 @@ export function TestRunExecution({ projectId, runId }: { projectId: string; runI
                     onClick={() => void handleGrade("PASS")}
                   >
                     <CheckCircle2 className="mr-1.5 h-4 w-4" />
-                    Pass
+                    {tCommon("enums.testResultStatus.PASS")}
                   </Button>
                 </div>
               )}

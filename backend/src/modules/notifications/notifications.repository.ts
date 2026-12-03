@@ -11,6 +11,7 @@ export interface NotificationRow {
   projectId: string;
   type: NotificationType;
   title: string;
+  metadata: Record<string, unknown> | null;
   link: string | null;
   isRead: boolean;
   createdAt: Date;
@@ -21,6 +22,7 @@ export interface CreateNotificationInput {
   projectId: string;
   type: NotificationType;
   title: string;
+  metadata?: Record<string, unknown> | null;
   link?: string | null;
 }
 
@@ -98,6 +100,7 @@ export class NotificationsRepository {
         projectId: row.projectId,
         type: row.type,
         title: row.title,
+        metadata: row.metadata ?? null,
         link: row.link ?? null,
         isRead: false,
       })),

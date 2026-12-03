@@ -271,6 +271,7 @@ export class ProjectsService {
         explicitUserIds: [targetUser.id],
         type: "MEMBER_ADDED",
         title: `You were added to project as ${dto.role}`,
+        metadata: { role: dto.role },
         link: `/projects/${projectId}`,
       });
 
@@ -283,6 +284,7 @@ export class ProjectsService {
       actorId,
       entityCode: null,
       message: `${targetUser.fullName} joined project as ${dto.role}`,
+      metadata: { fullName: targetUser.fullName, role: dto.role },
       link: `/projects/${projectId}/settings`,
       recipientUserIds: targetUser.id !== actorId ? [targetUser.id] : [],
     });

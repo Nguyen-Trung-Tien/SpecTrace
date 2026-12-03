@@ -3,9 +3,11 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 import type { TraceabilityFilter } from "@spectrace/shared";
 import { AlertTriangle, Download, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -21,6 +23,9 @@ const FILTER_TABS: Array<{ value: TraceabilityFilter; label: string }> = [
 ];
 
 export function TraceabilityView({ projectId }: { projectId: string }) {
+  const t = useTranslations("matrix");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -79,9 +84,9 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
         filter: activeFilter,
         q: urlQuery || undefined,
       });
-      toast.success("Traceability Matrix CSV exported");
+      toast.success("CSV");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to export CSV");
+      toast.error(translateError(err));
     } finally {
       setExporting(false);
     }
@@ -90,16 +95,25 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
   const rows = data?.items ?? [];
   const pagination = data?.pagination;
 
+  const getFilterLabel = (value: TraceabilityFilter) => {
+    switch (value) {
+      case "all":
+        return tCommon("all");
+      case "uncovered":
+        return t("filterUncovered");
+      case "stale":
+        return t("filterDrift");
+      case "failing":
+        return t("openBugsColumn");
+    }
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">
-            Requirement Traceability Matrix (RTM)
-          </h1>
-          <p className="text-xs text-secondary">
-            End-to-end linkage across Requirements, Test Cases, Latest Executions, and Active Bugs.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+          <p className="text-xs text-secondary">{t("subtitle")}</p>
         </div>
         <Button
           variant="outline"
@@ -109,7 +123,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
           className="gap-1.5"
         >
           <Download className="h-3.5 w-3.5" />
-          {exporting ? "Exporting..." : "Export CSV"}
+          {exporting ? tCommon("loading") : "CSV"}
         </Button>
       </div>
 
@@ -128,7 +142,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                   : "border-border-subtle bg-surface text-secondary hover:bg-hover hover:text-primary",
               )}
             >
-              {tab.label}
+              {getFilterLabel(tab.value)}
             </button>
           ))}
         </div>
@@ -138,7 +152,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Filter by SPC-REQ code or title..."
+            placeholder={tCommon("search")}
             className="h-8 pl-8 text-xs"
           />
         </div>
@@ -146,7 +160,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
 
       {isError && (
         <div className="rounded-lg border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
-          {error instanceof Error ? error.message : "Failed to load Traceability Matrix."}
+          {translateError(error)}
         </div>
       )}
 
@@ -155,23 +169,23 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border-subtle bg-elevated text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              <th className="px-4 py-3">Requirement</th>
-              <th className="px-4 py-3">Linked Test Cases</th>
-              <th className="px-4 py-3">Latest Execution</th>
-              <th className="px-4 py-3">Active Bugs</th>
+              <th className="px-4 py-3">{t("requirementColumn")}</th>
+              <th className="px-4 py-3">{t("linkedTestCasesColumn")}</th>
+              <th className="px-4 py-3">{t("latestRunColumn")}</th>
+              <th className="px-4 py-3">{t("openBugsColumn")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {isLoading ? (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-muted">
-                  Loading traceability matrix...
+                  {tCommon("loading")}
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={4} className="px-4 py-8 text-center text-muted">
-                  No requirements match the current filter.
+                  {t("emptyTitle")}
                 </td>
               </tr>
             ) : (
@@ -191,22 +205,22 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                         </Badge>
                         {row.coverageStatus === "UNCOVERED" && (
                           <Badge variant="warning" className="text-[10px]">
-                            Uncovered
+                            {t("uncovered")}
                           </Badge>
                         )}
                       </div>
                       <span className="font-medium text-primary">{row.title}</span>
                       <div className="flex items-center gap-1.5 text-[11px] text-muted">
-                        <span>{row.status}</span>
+                        <span>{tCommon(`enums.requirementStatus.${row.status}`)}</span>
                         <span>•</span>
-                        <span>{row.priority}</span>
+                        <span>{tCommon(`enums.priority.${row.priority}`)}</span>
                       </div>
                     </div>
                   </td>
 
                   <td className="px-4 py-3">
                     {row.testCases.length === 0 ? (
-                      <span className="text-muted italic">No test cases linked</span>
+                      <span className="text-muted italic">{tCommon("none")}</span>
                     ) : (
                       <div className="flex flex-col gap-1.5">
                         {row.testCases.map((tc) => (
@@ -227,12 +241,15 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                               }
                               className="text-[10px]"
                             >
-                              {tc.status}
+                              {tCommon(`enums.testCaseStatus.${tc.status}`)}
                             </Badge>
                             {tc.hasVersionDrift && (
                               <Badge variant="warning" className="gap-1 font-mono text-[10px]">
-                                <AlertTriangle className="h-3 w-3" />v{tc.linkedReqVersion} → v
-                                {row.version}
+                                <AlertTriangle className="h-3 w-3" />
+                                {t("driftWarning", {
+                                  linked: tc.linkedReqVersion ?? 1,
+                                  current: row.version,
+                                })}
                               </Badge>
                             )}
                           </div>
@@ -261,7 +278,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                                 }
                                 className="font-mono text-[10px]"
                               >
-                                {tc.latestResult.status}
+                                {tCommon(`enums.testResultStatus.${tc.latestResult.status}`)}
                               </Badge>
                               <Link
                                 href={`/projects/${projectId}/test-runs/${tc.latestResult.testRunId}`}
@@ -272,7 +289,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                             </div>
                           ) : (
                             <span key={tc.id} className="font-mono text-[11px] text-muted">
-                              UNTESTED
+                              {tCommon("enums.testResultStatus.UNTESTED")}
                             </span>
                           ),
                         )}
@@ -282,7 +299,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
 
                   <td className="px-4 py-3">
                     {row.activeBugs.length === 0 ? (
-                      <span className="text-muted">None</span>
+                      <span className="text-muted">{tCommon("none")}</span>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {row.activeBugs.map((bug) => (
@@ -294,7 +311,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
                               variant="danger"
                               className="font-mono text-[10px] hover:opacity-85"
                             >
-                              {bug.code} ({bug.status})
+                              {bug.code} ({tCommon(`enums.bugStatus.${bug.status}`)})
                             </Badge>
                           </Link>
                         ))}
@@ -312,7 +329,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-xs text-secondary">
           <span>
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} requirements)
+            {tCommon("pageOf", { page: pagination.page, totalPages: pagination.totalPages })}
           </span>
           <div className="flex gap-2">
             <Button
@@ -321,7 +338,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
               disabled={!pagination.hasPrevPage}
               onClick={() => updateParams({ page: String(page - 1) })}
             >
-              Previous
+              {tCommon("previous")}
             </Button>
             <Button
               variant="outline"
@@ -329,7 +346,7 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
               disabled={!pagination.hasNextPage}
               onClick={() => updateParams({ page: String(page + 1) })}
             >
-              Next
+              {tCommon("next")}
             </Button>
           </div>
         </div>

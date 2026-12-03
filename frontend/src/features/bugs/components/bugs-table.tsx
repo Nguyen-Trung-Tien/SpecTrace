@@ -1,6 +1,8 @@
 "use client";
 
+import { useFormattedDate } from "@/lib/i18n-helpers";
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import type { BugSummary } from "../types";
 import { BugSeverityBadge, BugStatusBadge } from "./bug-badges";
@@ -11,39 +13,43 @@ interface BugsTableProps {
 }
 
 export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
+  const { dateOnly } = useFormattedDate();
+
   const columns = useMemo<ColumnDef<BugSummary>[]>(
     () => [
       {
         accessorKey: "code",
-        header: "Code",
+        header: t("codeColumn"),
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold text-accent">{row.original.code}</span>
         ),
       },
       {
         accessorKey: "title",
-        header: "Title",
+        header: t("titleColumn"),
         cell: ({ row }) => (
           <div className="max-w-md truncate font-medium text-primary">{row.original.title}</div>
         ),
       },
       {
         accessorKey: "status",
-        header: "Status",
+        header: t("statusColumn"),
         cell: ({ row }) => <BugStatusBadge status={row.original.status} />,
       },
       {
         accessorKey: "severity",
-        header: "Severity",
+        header: t("severityColumn"),
         cell: ({ row }) => <BugSeverityBadge severity={row.original.severity} />,
       },
       {
         id: "source",
-        header: "Source",
+        header: t("linkedSource"),
         cell: ({ row }) => {
           const b = row.original;
           if (!b.testRunCode && !b.testCaseCode) {
-            return <span className="text-xs text-secondary">Standalone</span>;
+            return <span className="text-xs text-secondary">—</span>;
           }
           return (
             <div className="flex flex-wrap gap-1 font-mono text-xs text-secondary">
@@ -59,24 +65,22 @@ export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
       },
       {
         id: "assignee",
-        header: "Assignee",
+        header: t("assigneeColumn"),
         cell: ({ row }) => (
           <span className="text-xs text-secondary">
-            {row.original.assignee ? row.original.assignee.fullName : "Unassigned"}
+            {row.original.assignee ? row.original.assignee.fullName : tCommon("unassigned")}
           </span>
         ),
       },
       {
         accessorKey: "updatedAt",
-        header: "Updated",
+        header: t("updatedColumn"),
         cell: ({ row }) => (
-          <span className="text-xs text-secondary">
-            {new Date(row.original.updatedAt).toLocaleDateString()}
-          </span>
+          <span className="text-xs text-secondary">{dateOnly(row.original.updatedAt)}</span>
         ),
       },
     ],
-    [],
+    [t, tCommon, dateOnly],
   );
 
   const table = useReactTable({

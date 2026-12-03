@@ -2,12 +2,13 @@
 
 import { refreshSessionWithMutex } from "@/lib/api-client";
 import { validateFrontendEnv } from "@/lib/env";
+import { useTranslateNotification } from "@/lib/i18n-helpers";
 import { useAuthStore } from "@/stores/auth.store";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import type { SseEventPayload } from "@spectrace/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { notificationKeys } from "./use-notifications";
 
@@ -17,6 +18,9 @@ class RetryableSseError extends Error {}
 export function useProjectSse(projectId: string | undefined): void {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const { formatSseMessage } = useTranslateNotification();
+  const formatSseRef = useRef(formatSseMessage);
+  formatSseRef.current = formatSseMessage;
   const accessToken = useAuthStore((s) => s.accessToken);
   const currentUserId = useAuthStore((s) => s.user?.id);
 
@@ -94,10 +98,10 @@ export function useProjectSse(projectId: string | undefined): void {
           payload.recipientUserIds.includes(currentUserId)
         ) {
           const targetLink = payload.link;
-          toast.info(payload.message, {
+          toast.info(formatSseRef.current(payload), {
             action: targetLink
               ? {
-                  label: "View",
+                  label: "→",
                   onClick: () => router.push(targetLink),
                 }
               : undefined,

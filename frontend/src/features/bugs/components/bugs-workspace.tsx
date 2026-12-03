@@ -6,6 +6,7 @@ import { apiClient } from "@/lib/api-client";
 import type { ProjectSummary } from "@spectrace/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Bug, Columns3, Plus, Search, Table2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useBugsList } from "../hooks/use-bugs";
@@ -19,6 +20,8 @@ interface BugsWorkspaceProps {
 }
 
 export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -65,10 +68,8 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">Bugs</h1>
-          <p className="text-xs text-secondary">
-            Track defects linked to failed test runs and manage lifecycle transitions.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+          <p className="text-xs text-secondary">{t("subtitle")}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -79,7 +80,7 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
               onClick={() => updateParams({ view: "table", page: "1" })}
             >
               <Table2 className="mr-1.5 h-3.5 w-3.5" />
-              Table
+              {t("tableView")}
             </Button>
             <Button
               size="sm"
@@ -87,14 +88,14 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
               onClick={() => updateParams({ view: "kanban", page: "1" })}
             >
               <Columns3 className="mr-1.5 h-3.5 w-3.5" />
-              Kanban
+              {t("boardView")}
             </Button>
           </div>
 
           {canCreate && (
             <Button size="sm" onClick={() => setCreateOpen(true)}>
               <Plus className="mr-1.5 h-4 w-4" />
-              Report Bug
+              {t("newBug")}
             </Button>
           )}
         </div>
@@ -107,7 +108,7 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
           <Input
             value={q}
             onChange={(e) => updateParams({ q: e.target.value, page: "1" })}
-            placeholder="Search by SPC-BUG-XXX or title..."
+            placeholder={t("searchPlaceholder")}
             className="pl-8"
           />
         </div>
@@ -118,14 +119,14 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
             onChange={(e) => updateParams({ status: e.target.value, page: "1" })}
             className="h-9 rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
           >
-            <option value="">All Statuses</option>
-            <option value="OPEN">OPEN</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="FIXED">FIXED</option>
-            <option value="VERIFIED">VERIFIED</option>
-            <option value="REOPENED">REOPENED</option>
-            <option value="WONT_FIX">WONT_FIX</option>
-            <option value="CLOSED">CLOSED</option>
+            <option value="">{tCommon("all")}</option>
+            <option value="OPEN">{tCommon("enums.bugStatus.OPEN")}</option>
+            <option value="IN_PROGRESS">{tCommon("enums.bugStatus.IN_PROGRESS")}</option>
+            <option value="FIXED">{tCommon("enums.bugStatus.FIXED")}</option>
+            <option value="VERIFIED">{tCommon("enums.bugStatus.VERIFIED")}</option>
+            <option value="REOPENED">{tCommon("enums.bugStatus.REOPENED")}</option>
+            <option value="WONT_FIX">{tCommon("enums.bugStatus.WONT_FIX")}</option>
+            <option value="CLOSED">{tCommon("enums.bugStatus.CLOSED")}</option>
           </select>
         )}
 
@@ -134,12 +135,12 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
           onChange={(e) => updateParams({ severity: e.target.value, page: "1" })}
           className="h-9 rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
         >
-          <option value="">All Severities</option>
-          <option value="BLOCKER">BLOCKER</option>
-          <option value="CRITICAL">CRITICAL</option>
-          <option value="MAJOR">MAJOR</option>
-          <option value="MINOR">MINOR</option>
-          <option value="TRIVIAL">TRIVIAL</option>
+          <option value="">{tCommon("all")}</option>
+          <option value="BLOCKER">{tCommon("enums.bugSeverity.BLOCKER")}</option>
+          <option value="CRITICAL">{tCommon("enums.bugSeverity.CRITICAL")}</option>
+          <option value="MAJOR">{tCommon("enums.bugSeverity.MAJOR")}</option>
+          <option value="MINOR">{tCommon("enums.bugSeverity.MINOR")}</option>
+          <option value="TRIVIAL">{tCommon("enums.bugSeverity.TRIVIAL")}</option>
         </select>
       </div>
 
@@ -152,22 +153,15 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
         </div>
       ) : isError ? (
         <div className="rounded-lg border border-danger/40 bg-danger-bg p-6 text-center">
-          <p className="text-sm font-medium text-danger">Failed to load bugs.</p>
+          <p className="text-sm font-medium text-danger">{tCommon("somethingWentWrong")}</p>
           <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>
-            Retry
+            {tCommon("retry")}
           </Button>
         </div>
       ) : bugs.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-subtle bg-surface py-12 text-center">
           <Bug className="mb-2 h-8 w-8 text-secondary" />
-          <p className="text-sm font-medium text-primary">
-            {q || status || severity ? "No bugs match your filters" : "No bugs reported yet"}
-          </p>
-          <p className="mt-1 text-xs text-secondary">
-            {q || status || severity
-              ? "Try clearing your search or severity filters."
-              : "Report a bug manually or create one directly from a FAIL test result."}
-          </p>
+          <p className="text-sm font-medium text-primary">{t("emptyTitle")}</p>
         </div>
       ) : view === "kanban" ? (
         <BugsKanban
@@ -182,7 +176,7 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
           {pagination && pagination.totalPages > 1 && (
             <div className="flex items-center justify-between text-xs text-secondary">
               <span>
-                Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
+                {tCommon("pageOf", { page: pagination.page, totalPages: pagination.totalPages })}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -191,7 +185,7 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
                   disabled={!pagination.hasPrevPage}
                   onClick={() => updateParams({ page: String(page - 1) })}
                 >
-                  Previous
+                  {tCommon("previous")}
                 </Button>
                 <Button
                   size="sm"
@@ -199,7 +193,7 @@ export function BugsWorkspace({ projectId }: BugsWorkspaceProps) {
                   disabled={!pagination.hasNextPage}
                   onClick={() => updateParams({ page: String(page + 1) })}
                 >
-                  Next
+                  {tCommon("next")}
                 </Button>
               </div>
             </div>

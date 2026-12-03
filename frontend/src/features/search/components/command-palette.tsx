@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { Bug, CheckSquare, FileText, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { searchProject } from "../api/search.api";
@@ -15,6 +16,8 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({ projectId, open, onOpenChange }: CommandPaletteProps) {
+  const tCommon = useTranslations("common");
+  const tNav = useTranslations("nav");
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -83,9 +86,7 @@ export function CommandPalette({ projectId, open, onOpenChange }: CommandPalette
               value={query}
               onValueChange={setQuery}
               placeholder={
-                projectId
-                  ? "Jump to SPC-REQ-*, SPC-TC-*, SPC-BUG-* or search title..."
-                  : "Select a project first to search..."
+                projectId ? tCommon("commandPalette.placeholder") : tCommon("selectProjectFirst")
               }
               className="h-11 w-full bg-transparent text-sm text-primary placeholder:text-muted focus:outline-none"
             />
@@ -97,23 +98,25 @@ export function CommandPalette({ projectId, open, onOpenChange }: CommandPalette
           <Command.List className="max-h-80 overflow-y-auto p-2">
             {!projectId ? (
               <div className="py-6 text-center text-xs text-muted">
-                Open a project to search requirements, test cases, and bugs.
+                {tCommon("selectProjectFirst")}
               </div>
             ) : debouncedQuery.length === 0 ? (
               <div className="py-6 text-center text-xs text-muted">
-                Type a code (e.g. SPC-REQ-001) or keyword to search...
+                {tCommon("commandPalette.placeholder")}
               </div>
             ) : isFetching ? (
-              <div className="py-6 text-center text-xs text-muted">Searching...</div>
+              <div className="py-6 text-center text-xs text-muted">
+                {tCommon("commandPalette.searching")}
+              </div>
             ) : results.length === 0 ? (
               <Command.Empty className="py-6 text-center text-xs text-muted">
-                No matching requirements, test cases, or bugs found.
+                {tCommon("commandPalette.empty")}
               </Command.Empty>
             ) : (
               <>
                 {requirements.length > 0 && (
                   <Command.Group
-                    heading="Requirements"
+                    heading={tNav("requirements")}
                     className="px-1 py-1 text-[11px] font-semibold text-muted"
                   >
                     {requirements.map((item) => (
@@ -138,7 +141,7 @@ export function CommandPalette({ projectId, open, onOpenChange }: CommandPalette
 
                 {testCases.length > 0 && (
                   <Command.Group
-                    heading="Test Cases"
+                    heading={tNav("testCases")}
                     className="mt-2 px-1 py-1 text-[11px] font-semibold text-muted"
                   >
                     {testCases.map((item) => (

@@ -1,16 +1,23 @@
 "use client";
 
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { ApiClientError, apiClient } from "@/lib/api-client";
+import { apiClient } from "@/lib/api-client";
+import { useTranslateError, useTranslateZodIssue } from "@/lib/i18n-helpers";
 import { useAuthStore } from "@/stores/auth.store";
 import { type AuthTokenResponse, RegisterRequestSchema } from "@spectrace/shared";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
 export default function RegisterPage() {
+  const t = useTranslations("auth");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
+  const translateZodIssue = useTranslateZodIssue();
   const router = useRouter();
   const { user, setAuth } = useAuthStore();
   const [fullName, setFullName] = useState("");
@@ -31,7 +38,7 @@ export default function RegisterPage() {
 
     const parsed = RegisterRequestSchema.safeParse({ fullName, email, password });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Invalid registration input");
+      setError(translateZodIssue(parsed.error.issues[0]));
       return;
     }
 
@@ -41,11 +48,7 @@ export default function RegisterPage() {
       setAuth(data.accessToken, data.user);
       router.replace("/projects");
     } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError("Registration failed. Please try again.");
-      }
+      setError(translateError(err, t("registrationFailed")));
     } finally {
       setIsSubmitting(false);
     }
@@ -55,14 +58,19 @@ export default function RegisterPage() {
     <main className="flex min-h-screen items-center justify-center bg-canvas p-4">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded bg-accent font-mono text-xs font-semibold text-white">
-              ST
-            </span>
-            <span className="text-sm font-semibold tracking-tight text-primary">SpecTrace</span>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded bg-accent font-mono text-xs font-semibold text-white">
+                ST
+              </span>
+              <span className="text-sm font-semibold tracking-tight text-primary">
+                {tCommon("appName")}
+              </span>
+            </div>
+            <LanguageSwitcher />
           </div>
-          <CardTitle className="text-xl">Create your account</CardTitle>
-          <CardDescription>Join your engineering team on SpecTrace</CardDescription>
+          <CardTitle className="text-xl">{t("registerTitle")}</CardTitle>
+          <CardDescription>{t("registerDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -74,12 +82,12 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="fullName" className="text-xs font-medium text-secondary">
-                Full Name
+                {t("fullName")}
               </label>
               <Input
                 id="fullName"
                 type="text"
-                placeholder="Alex Mercer"
+                placeholder={t("fullNamePlaceholder")}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
@@ -88,12 +96,12 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-xs font-medium text-secondary">
-                Email
+                {t("email")}
               </label>
               <Input
                 id="email"
                 type="email"
-                placeholder="name@company.com"
+                placeholder={t("emailPlaceholder")}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -102,7 +110,7 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <label htmlFor="password" className="text-xs font-medium text-secondary">
-                Password (min 8 chars)
+                {t("passwordMin")}
               </label>
               <Input
                 id="password"
@@ -115,14 +123,14 @@ export default function RegisterPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? "Creating account..." : "Create Account"}
+              {isSubmitting ? t("creatingAccount") : t("createAccount")}
             </Button>
           </form>
 
           <p className="mt-5 text-center text-xs text-secondary">
-            Already have an account?{" "}
+            {t("haveAccount")}{" "}
             <Link href="/login" className="font-medium text-accent hover:underline">
-              Sign in
+              {t("signInLink")}
             </Link>
           </p>
         </CardContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { cn } from "@/lib/utils";
 import {
   DndContext,
@@ -15,19 +15,20 @@ import {
 } from "@dnd-kit/core";
 import { type BugStatus, type ProjectRole, canTransitionBug } from "@spectrace/shared";
 import { AlertTriangle, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { useTransitionBug } from "../hooks/use-bugs";
 import type { BugSummary } from "../types";
 import { BugSeverityBadge } from "./bug-badges";
 
-const KANBAN_COLUMNS: { status: BugStatus; label: string }[] = [
-  { status: "OPEN", label: "Open" },
-  { status: "IN_PROGRESS", label: "In Progress" },
-  { status: "FIXED", label: "Fixed" },
-  { status: "VERIFIED", label: "Verified" },
-  { status: "REOPENED", label: "Reopened" },
-  { status: "WONT_FIX", label: "Won't Fix" },
-  { status: "CLOSED", label: "Closed" },
+const KANBAN_COLUMNS: BugStatus[] = [
+  "OPEN",
+  "IN_PROGRESS",
+  "FIXED",
+  "VERIFIED",
+  "REOPENED",
+  "WONT_FIX",
+  "CLOSED",
 ];
 
 interface BugsKanbanProps {
@@ -39,10 +40,12 @@ interface BugsKanbanProps {
 
 function KanbanCard({
   bug,
+  unassignedLabel,
   onSelect,
   isOverlay = false,
 }: {
   bug: BugSummary;
+  unassignedLabel: string;
   onSelect?: () => void;
   isOverlay?: boolean;
 }) {
@@ -75,7 +78,7 @@ function KanbanCard({
       </div>
       <p className="line-clamp-2 text-xs font-medium text-primary">{bug.title}</p>
       <div className="mt-2 flex items-center justify-between text-[11px] text-secondary">
-        <span>{bug.assignee ? bug.assignee.fullName : "Unassigned"}</span>
+        <span>{bug.assignee ? bug.assignee.fullName : unassignedLabel}</span>
         {bug.testCaseCode && <span className="font-mono">{bug.testCaseCode}</span>}
       </div>
     </div>
@@ -119,6 +122,9 @@ function KanbanColumn({
 }
 
 export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKanbanProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const transitionBug = useTransitionBug(projectId);
   const [activeBug, setActiveBug] = useState<BugSummary | null>(null);
   const [boardError, setBoardError] = useState<string | null>(null);
@@ -150,17 +156,8 @@ export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKa
       currentRole,
     );
 
-    if (!validState) {
-      setBoardError(
-        `Invalid transition: ${draggedBug.code} cannot move from ${draggedBug.status} to ${targetStatus}.`,
-      );
-      return;
-    }
-
-    if (!validRole) {
-      setBoardError(
-        `Permission denied: role ${currentRole} cannot transition ${draggedBug.code} from ${draggedBug.status} to ${targetStatus}.`,
-      );
+    if (!validState || !validRole) {
+      setBoardError(t("invalidTransition"));
       return;
     }
 
@@ -174,7 +171,7 @@ export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKa
         },
       });
     } catch (err) {
-      setBoardError(err instanceof ApiClientError ? err.message : "Failed to move bug");
+      setBoardError(translateError(err));
     }
   };
 
@@ -199,21 +196,26 @@ export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKa
 
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
         <div className="flex gap-3 overflow-x-auto pb-3">
-          {KANBAN_COLUMNS.map((col) => {
-            const colBugs = bugs.filter((b) => b.status === col.status);
+          {KANBAN_COLUMNS.map((status) => {
+            const colBugs = bugs.filter((b) => b.status === status);
             return (
               <KanbanColumn
-                key={col.status}
-                status={col.status}
-                label={col.label}
+                key={status}
+                status={status}
+                label={tCommon(`enums.bugStatus.${status}`)}
                 count={colBugs.length}
               >
                 {colBugs.map((bug) => (
-                  <KanbanCard key={bug.id} bug={bug} onSelect={() => onSelectBug(bug.id)} />
+                  <KanbanCard
+                    key={bug.id}
+                    bug={bug}
+                    unassignedLabel={tCommon("unassigned")}
+                    onSelect={() => onSelectBug(bug.id)}
+                  />
                 ))}
                 {colBugs.length === 0 && (
                   <div className="rounded border border-dashed border-border-subtle py-6 text-center text-[11px] text-secondary">
-                    No bugs
+                    {tCommon("none")}
                   </div>
                 )}
               </KanbanColumn>
@@ -221,7 +223,11 @@ export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKa
           })}
         </div>
 
-        <DragOverlay>{activeBug ? <KanbanCard bug={activeBug} isOverlay /> : null}</DragOverlay>
+        <DragOverlay>
+          {activeBug ? (
+            <KanbanCard bug={activeBug} unassignedLabel={tCommon("unassigned")} isOverlay />
+          ) : null}
+        </DragOverlay>
       </DndContext>
     </div>
   );

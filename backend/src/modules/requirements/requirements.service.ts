@@ -384,6 +384,11 @@ export class RequirementsService {
               projectId,
               type: "IMPACT_NEEDS_REVIEW",
               title: `${updated.code} updated to v${nextVersion} — ${flaggedTestCases.length} test case(s) need review`,
+              metadata: {
+                entityCode: updated.code,
+                version: nextVersion,
+                count: flaggedTestCases.length,
+              },
               link: `/projects/${projectId}/test-cases?status=NEEDS_REVIEW`,
             })),
             tx,
@@ -423,6 +428,11 @@ export class RequirementsService {
         actorId: userId,
         entityCode: impactResult.code,
         message: `${impactResult.code} updated to v${nextVersion} — ${impactResult.flaggedCount} test case(s) need review`,
+        metadata: {
+          entityCode: impactResult.code,
+          version: nextVersion,
+          count: impactResult.flaggedCount,
+        },
         link: `/projects/${projectId}/test-cases?status=NEEDS_REVIEW`,
         recipientUserIds: impactResult.recipientUserIds,
       });

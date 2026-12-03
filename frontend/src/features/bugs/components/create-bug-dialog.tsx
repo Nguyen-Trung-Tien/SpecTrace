@@ -9,10 +9,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CreateBugFromResultSchema, CreateBugSchema } from "@spectrace/shared";
 import { Bug, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -32,6 +33,9 @@ export function CreateBugDialog({
   onOpenChange,
   onCreated,
 }: CreateBugDialogProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const createBug = useCreateBug(projectId);
   const { data: members } = useProjectMembers(projectId);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -67,7 +71,7 @@ export function CreateBugDialog({
       onOpenChange(false);
       onCreated?.(created.id);
     } catch (err) {
-      setServerError(err instanceof ApiClientError ? err.message : "Failed to create bug");
+      setServerError(translateError(err));
     }
   });
 
@@ -75,8 +79,8 @@ export function CreateBugDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Report New Bug</DialogTitle>
-          <DialogDescription>Create a standalone defect tracked in this project.</DialogDescription>
+          <DialogTitle>{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-3">
@@ -88,13 +92,9 @@ export function CreateBugDialog({
 
           <div>
             <label htmlFor="bug-title" className="mb-1 block text-xs font-medium text-secondary">
-              Title
+              {t("titleLabel")}
             </label>
-            <Input
-              id="bug-title"
-              placeholder="e.g., Checkout fails with HTTP 500 when applying promo code"
-              {...form.register("title")}
-            />
+            <Input id="bug-title" placeholder={t("titlePlaceholder")} {...form.register("title")} />
             {form.formState.errors.title && (
               <p className="mt-1 text-xs text-danger">{form.formState.errors.title.message}</p>
             )}
@@ -106,18 +106,18 @@ export function CreateBugDialog({
                 htmlFor="bug-severity"
                 className="mb-1 block text-xs font-medium text-secondary"
               >
-                Severity
+                {t("severityLabel")}
               </label>
               <select
                 id="bug-severity"
                 {...form.register("severity")}
                 className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
               >
-                <option value="BLOCKER">BLOCKER</option>
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="MAJOR">MAJOR</option>
-                <option value="MINOR">MINOR</option>
-                <option value="TRIVIAL">TRIVIAL</option>
+                <option value="BLOCKER">{tCommon("enums.bugSeverity.BLOCKER")}</option>
+                <option value="CRITICAL">{tCommon("enums.bugSeverity.CRITICAL")}</option>
+                <option value="MAJOR">{tCommon("enums.bugSeverity.MAJOR")}</option>
+                <option value="MINOR">{tCommon("enums.bugSeverity.MINOR")}</option>
+                <option value="TRIVIAL">{tCommon("enums.bugSeverity.TRIVIAL")}</option>
               </select>
             </div>
 
@@ -126,7 +126,7 @@ export function CreateBugDialog({
                 htmlFor="bug-assignee"
                 className="mb-1 block text-xs font-medium text-secondary"
               >
-                Assignee
+                {t("assigneeLabel")}
               </label>
               <select
                 id="bug-assignee"
@@ -134,7 +134,7 @@ export function CreateBugDialog({
                 onChange={(e) => form.setValue("assigneeId", e.target.value || null)}
                 className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
               >
-                <option value="">Unassigned</option>
+                <option value="">{tCommon("unassigned")}</option>
                 {members?.map((m) => (
                   <option key={m.userId} value={m.userId}>
                     {m.fullName} ({m.role})
@@ -194,10 +194,10 @@ export function CreateBugDialog({
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={createBug.isPending}>
-              {createBug.isPending ? "Creating..." : "Create Bug"}
+              {createBug.isPending ? tCommon("creating") : t("createTitle")}
             </Button>
           </div>
         </form>
@@ -257,6 +257,9 @@ export function CreateBugFromResultDrawer({
   onClose,
   onCreated,
 }: CreateBugFromResultDrawerProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const createFromResult = useCreateBugFromResult(projectId, runId);
   const { data: members } = useProjectMembers(projectId);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -314,7 +317,7 @@ export function CreateBugFromResultDrawer({
       onCreated?.(created.code);
       onClose();
     } catch (err) {
-      setServerError(err instanceof ApiClientError ? err.message : "Failed to create bug");
+      setServerError(translateError(err));
     }
   });
 
@@ -322,7 +325,7 @@ export function CreateBugFromResultDrawer({
     <div className="fixed inset-0 z-50 flex justify-end">
       <button
         type="button"
-        aria-label="Close drawer"
+        aria-label={tCommon("close")}
         onClick={onClose}
         className="fixed inset-0 bg-black/50"
       />
@@ -331,10 +334,10 @@ export function CreateBugFromResultDrawer({
           <div className="flex items-center gap-2">
             <Bug className="h-4 w-4 text-danger" />
             <h2 className="text-sm font-semibold text-primary">
-              Report Bug from {result.testCaseSnapshot.code}
+              {t("createTitle")} — {result.testCaseSnapshot.code}
             </h2>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label={tCommon("close")}>
             <X className="h-4 w-4" />
           </Button>
         </div>
@@ -351,7 +354,7 @@ export function CreateBugFromResultDrawer({
               htmlFor="prefill-title"
               className="mb-1 block text-xs font-medium text-secondary"
             >
-              Title
+              {t("titleLabel")}
             </label>
             <Input id="prefill-title" {...form.register("title")} />
             {form.formState.errors.title && (
@@ -365,18 +368,18 @@ export function CreateBugFromResultDrawer({
                 htmlFor="prefill-severity"
                 className="mb-1 block text-xs font-medium text-secondary"
               >
-                Severity
+                {t("severityLabel")}
               </label>
               <select
                 id="prefill-severity"
                 {...form.register("severity")}
                 className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
               >
-                <option value="BLOCKER">BLOCKER</option>
-                <option value="CRITICAL">CRITICAL</option>
-                <option value="MAJOR">MAJOR</option>
-                <option value="MINOR">MINOR</option>
-                <option value="TRIVIAL">TRIVIAL</option>
+                <option value="BLOCKER">{tCommon("enums.bugSeverity.BLOCKER")}</option>
+                <option value="CRITICAL">{tCommon("enums.bugSeverity.CRITICAL")}</option>
+                <option value="MAJOR">{tCommon("enums.bugSeverity.MAJOR")}</option>
+                <option value="MINOR">{tCommon("enums.bugSeverity.MINOR")}</option>
+                <option value="TRIVIAL">{tCommon("enums.bugSeverity.TRIVIAL")}</option>
               </select>
             </div>
 
@@ -385,7 +388,7 @@ export function CreateBugFromResultDrawer({
                 htmlFor="prefill-assignee"
                 className="mb-1 block text-xs font-medium text-secondary"
               >
-                Assignee
+                {t("assigneeLabel")}
               </label>
               <select
                 id="prefill-assignee"
@@ -393,7 +396,7 @@ export function CreateBugFromResultDrawer({
                 onChange={(e) => form.setValue("assigneeId", e.target.value || null)}
                 className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
               >
-                <option value="">Unassigned</option>
+                <option value="">{tCommon("unassigned")}</option>
                 {members?.map((m) => (
                   <option key={m.userId} value={m.userId}>
                     {m.fullName} ({m.role})
@@ -460,10 +463,10 @@ export function CreateBugFromResultDrawer({
 
           <div className="flex justify-end gap-2 pt-3">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={createFromResult.isPending}>
-              {createFromResult.isPending ? "Creating Bug..." : "Submit Bug"}
+              {createFromResult.isPending ? tCommon("creating") : t("createTitle")}
             </Button>
           </div>
         </form>

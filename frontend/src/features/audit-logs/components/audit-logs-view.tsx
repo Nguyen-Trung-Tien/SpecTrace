@@ -2,6 +2,7 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useFormattedDate, useTranslateError } from "@/lib/i18n-helpers";
 import {
   type AuditAction,
   AuditActionSchema,
@@ -9,10 +10,15 @@ import {
   AuditEntityTypeSchema,
 } from "@spectrace/shared";
 import { Activity } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuditLogs } from "../hooks/use-audit-logs";
 
 export function AuditLogsView({ projectId }: { projectId: string }) {
+  const t = useTranslations("auditLogs");
+  const tCommon = useTranslations("common");
+  const { dateTime } = useFormattedDate();
+  const translateError = useTranslateError();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -55,37 +61,35 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-primary">Audit Log</h1>
-          <p className="text-xs text-secondary">
-            Immutable chronological timeline of project mutations and state transitions.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-primary">{t("title")}</h1>
+          <p className="text-xs text-secondary">{t("subtitle")}</p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <select
-            aria-label="Filter by entity type"
+            aria-label={t("entityColumn")}
             value={entityType ?? ""}
             onChange={(e) => updateParams({ entityType: e.target.value || null, page: "1" })}
             className="h-8 rounded-md border border-border-subtle bg-surface px-2.5 text-xs text-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
-            <option value="">All Entities</option>
+            <option value="">{t("allEntities")}</option>
             {AuditEntityTypeSchema.options.map((opt) => (
               <option key={opt} value={opt}>
-                {opt}
+                {tCommon(`enums.auditEntityType.${opt}`)}
               </option>
             ))}
           </select>
 
           <select
-            aria-label="Filter by action"
+            aria-label={t("actionColumn")}
             value={action ?? ""}
             onChange={(e) => updateParams({ action: e.target.value || null, page: "1" })}
             className="h-8 rounded-md border border-border-subtle bg-surface px-2.5 text-xs text-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
           >
-            <option value="">All Actions</option>
+            <option value="">{t("allActions")}</option>
             {AuditActionSchema.options.map((opt) => (
               <option key={opt} value={opt}>
-                {opt}
+                {tCommon(`enums.auditAction.${opt}`)}
               </option>
             ))}
           </select>
@@ -94,17 +98,15 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
 
       {isError && (
         <div className="rounded-lg border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
-          {error instanceof Error ? error.message : "Failed to load audit logs."}
+          {translateError(error)}
         </div>
       )}
 
       <div className="rounded-lg border border-border-subtle bg-surface divide-y divide-border-subtle">
         {isLoading ? (
-          <div className="p-6 text-center text-xs text-muted">Loading audit timeline...</div>
+          <div className="p-6 text-center text-xs text-muted">{tCommon("loading")}</div>
         ) : items.length === 0 ? (
-          <div className="p-8 text-center text-xs text-muted">
-            No audit events recorded for the selected filters.
-          </div>
+          <div className="p-8 text-center text-xs text-muted">{t("emptyTitle")}</div>
         ) : (
           items.map((item) => (
             <div key={item.id} className="flex items-start justify-between gap-4 px-4 py-3">
@@ -115,13 +117,13 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-medium text-primary">
-                      {item.actorName ?? item.actorEmail ?? "System"}
+                      {item.actorName ?? item.actorEmail ?? t("systemActor")}
                     </span>
                     <Badge variant="accent" className="font-mono text-[10px]">
-                      {item.action}
+                      {tCommon(`enums.auditAction.${item.action}`)}
                     </Badge>
                     <Badge variant="neutral" className="font-mono text-[10px]">
-                      {item.entityType}
+                      {tCommon(`enums.auditEntityType.${item.entityType}`)}
                     </Badge>
                     {item.entityCode && (
                       <span className="font-mono font-semibold text-primary">
@@ -137,7 +139,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
                 </div>
               </div>
               <span className="shrink-0 font-mono text-[11px] text-muted">
-                {new Date(item.createdAt).toLocaleString()}
+                {dateTime(item.createdAt)}
               </span>
             </div>
           ))
@@ -147,7 +149,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
       {pagination && pagination.totalPages > 1 && (
         <div className="flex items-center justify-between text-xs text-secondary">
           <span>
-            Page {pagination.page} of {pagination.totalPages} ({pagination.total} events)
+            {tCommon("pageOf", { page: pagination.page, totalPages: pagination.totalPages })}
           </span>
           <div className="flex gap-2">
             <Button
@@ -156,7 +158,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
               disabled={!pagination.hasPrevPage}
               onClick={() => updateParams({ page: String(page - 1) })}
             >
-              Previous
+              {tCommon("previous")}
             </Button>
             <Button
               variant="outline"
@@ -164,7 +166,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
               disabled={!pagination.hasNextPage}
               onClick={() => updateParams({ page: String(page + 1) })}
             >
-              Next
+              {tCommon("next")}
             </Button>
           </div>
         </div>

@@ -12,8 +12,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { testCasesApi } from "@/features/test-cases/api/test-cases.api";
 import { testCaseKeys } from "@/features/test-cases/hooks/query-keys";
-import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCreateTestRun } from "../hooks/use-test-runs";
@@ -25,6 +26,10 @@ interface CreateTestRunDialogProps {
 }
 
 export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTestRunDialogProps) {
+  const t = useTranslations("testRuns");
+  const tCommon = useTranslations("common");
+  const tVal = useTranslations("validation");
+  const translateError = useTranslateError();
   const router = useRouter();
   const createRun = useCreateTestRun(projectId);
 
@@ -61,11 +66,11 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
     setError(null);
 
     if (name.trim().length < 2) {
-      setError("Test run name must be at least 2 characters.");
+      setError(tVal("tooShort", { min: 2 }));
       return;
     }
     if (selectedIds.length === 0) {
-      setError("Select at least one test case.");
+      setError(tVal("required"));
       return;
     }
 
@@ -82,7 +87,7 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
       onOpenChange(false);
       router.push(`/projects/${projectId}/test-runs/${created.id}`);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "Failed to create test run");
+      setError(translateError(err));
     }
   };
 
@@ -90,11 +95,8 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Create Test Run</DialogTitle>
-          <DialogDescription>
-            Select active test cases. Their steps will be frozen as an immutable snapshot for this
-            run.
-          </DialogDescription>
+          <DialogTitle>{t("createTitle")}</DialogTitle>
+          <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -107,45 +109,44 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label htmlFor="tr-name" className="mb-1 block text-xs font-medium text-secondary">
-                Run Name
+                {t("nameLabel")}
               </label>
               <Input
                 id="tr-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Sprint 4 Regression"
+                placeholder={t("namePlaceholder")}
               />
             </div>
 
             <div>
               <label htmlFor="tr-env" className="mb-1 block text-xs font-medium text-secondary">
-                Environment
+                {t("environmentLabel")}
               </label>
               <Input
                 id="tr-env"
                 value={environment}
                 onChange={(e) => setEnvironment(e.target.value)}
-                placeholder="staging"
+                placeholder={t("environmentPlaceholder")}
               />
             </div>
           </div>
 
           <div>
             <label htmlFor="tr-desc" className="mb-1 block text-xs font-medium text-secondary">
-              Description (Optional)
+              {tCommon("optional")}
             </label>
             <Input
               id="tr-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Release candidate verification scope"
             />
           </div>
 
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <span className="text-xs font-medium text-secondary">
-                Test Cases ({selectedIds.length} selected)
+                {t("selectTestCases")} ({selectedIds.length})
               </span>
               {eligibleCases.length > 0 && (
                 <button
@@ -153,18 +154,18 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
                   onClick={handleSelectAll}
                   className="text-xs font-medium text-accent hover:underline"
                 >
-                  {selectedIds.length === eligibleCases.length ? "Deselect all" : "Select all"}
+                  {selectedIds.length === eligibleCases.length
+                    ? tCommon("resetFilters")
+                    : tCommon("all")}
                 </button>
               )}
             </div>
 
             <div className="max-h-56 divide-y divide-border-subtle overflow-y-auto rounded-md border border-border-subtle bg-canvas">
               {loadingCases ? (
-                <div className="p-4 text-center text-xs text-secondary">Loading test cases...</div>
+                <div className="p-4 text-center text-xs text-secondary">{tCommon("loading")}</div>
               ) : eligibleCases.length === 0 ? (
-                <div className="p-4 text-center text-xs text-secondary">
-                  No active test cases available.
-                </div>
+                <div className="p-4 text-center text-xs text-secondary">{tCommon("none")}</div>
               ) : (
                 eligibleCases.map((tc) => {
                   const checked = selectedIds.includes(tc.id);
@@ -186,7 +187,7 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
                         <span className="truncate text-xs text-primary">{tc.title}</span>
                       </div>
                       <Badge variant={tc.status === "NEEDS_REVIEW" ? "warning" : "neutral"}>
-                        {tc.status}
+                        {tCommon(`enums.testCaseStatus.${tc.status}`)}
                       </Badge>
                     </label>
                   );
@@ -197,10 +198,10 @@ export function CreateTestRunDialog({ projectId, open, onOpenChange }: CreateTes
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {tCommon("cancel")}
             </Button>
             <Button type="submit" disabled={createRun.isPending}>
-              {createRun.isPending ? "Creating..." : "Create Test Run"}
+              {createRun.isPending ? tCommon("creating") : t("createTitle")}
             </Button>
           </div>
         </form>

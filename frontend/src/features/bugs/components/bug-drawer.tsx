@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MarkdownPreview } from "@/components/ui/markdown-preview";
 import { ApiClientError } from "@/lib/api-client";
+import { useTranslateError } from "@/lib/i18n-helpers";
 import {
   type BugSeverity,
   type BugStatus,
@@ -12,6 +13,7 @@ import {
   getAllowedBugTransitionsForRole,
 } from "@spectrace/shared";
 import { ArrowUpRight, RefreshCw, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useBugDetail, useProjectMembers, useTransitionBug, useUpdateBug } from "../hooks/use-bugs";
@@ -25,6 +27,9 @@ interface BugDrawerProps {
 }
 
 export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerProps) {
+  const t = useTranslations("bugs");
+  const tCommon = useTranslations("common");
+  const translateError = useTranslateError();
   const { data: bug, isLoading, isError, refetch } = useBugDetail(projectId, bugId);
   const { data: members } = useProjectMembers(projectId);
   const updateBug = useUpdateBug(projectId);
@@ -91,10 +96,8 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
     } catch (err) {
       if (err instanceof ApiClientError && err.code === ErrorCode.RESOURCE_CONFLICT) {
         setHasConflict(true);
-        setActionError(err.message);
-      } else {
-        setActionError(err instanceof ApiClientError ? err.message : "Failed to update bug");
       }
+      setActionError(translateError(err));
     }
   };
 
@@ -114,7 +117,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
       if (err instanceof ApiClientError && err.code === ErrorCode.RESOURCE_CONFLICT) {
         setHasConflict(true);
       }
-      setActionError(err instanceof ApiClientError ? err.message : "Failed to transition bug");
+      setActionError(translateError(err));
     }
   };
 
@@ -122,7 +125,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
     <div className="fixed inset-0 z-50 flex justify-end">
       <button
         type="button"
-        aria-label="Close drawer"
+        aria-label={tCommon("close")}
         onClick={onClose}
         className="fixed inset-0 bg-black/50"
       />
@@ -137,10 +140,10 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
           <div className="flex items-center gap-2">
             {bug && canEditFields && !isEditing && (
               <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
-                Edit
+                {tCommon("edit")}
               </Button>
             )}
-            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close drawer">
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label={tCommon("close")}>
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -157,7 +160,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
 
           {isError && (
             <div className="rounded-md border border-danger/40 bg-danger-bg p-4 text-sm text-danger">
-              Failed to load bug details.
+              {tCommon("somethingWentWrong")}
             </div>
           )}
 
@@ -172,7 +175,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                   className="shrink-0"
                 >
                   <RefreshCw className="mr-1 h-3 w-3" />
-                  Reload Latest
+                  {tCommon("retry")}
                 </Button>
               )}
             </div>
@@ -217,7 +220,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
               {/* Transition Actions */}
               {allowedTransitions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 rounded-md border border-border-subtle bg-canvas p-3">
-                  <span className="text-xs font-medium text-secondary">Move to:</span>
+                  <span className="text-xs font-medium text-secondary">{t("transitionTo")}:</span>
                   {allowedTransitions.map((nextStatus) => (
                     <Button
                       key={nextStatus}
@@ -226,7 +229,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                       disabled={transitionBug.isPending}
                       onClick={() => void handleTransition(nextStatus)}
                     >
-                      {nextStatus.replace("_", " ")}
+                      {tCommon(`enums.bugStatus.${nextStatus}`)}
                     </Button>
                   ))}
                 </div>
@@ -239,7 +242,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                       htmlFor="edit-bug-title"
                       className="mb-1 block text-xs font-medium text-secondary"
                     >
-                      Title
+                      {t("titleLabel")}
                     </label>
                     <Input
                       id="edit-bug-title"
@@ -254,7 +257,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                         htmlFor="edit-bug-sev"
                         className="mb-1 block text-xs font-medium text-secondary"
                       >
-                        Severity
+                        {t("severityLabel")}
                       </label>
                       <select
                         id="edit-bug-sev"
@@ -262,11 +265,11 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                         onChange={(e) => setSeverity(e.target.value as BugSeverity)}
                         className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
                       >
-                        <option value="BLOCKER">BLOCKER</option>
-                        <option value="CRITICAL">CRITICAL</option>
-                        <option value="MAJOR">MAJOR</option>
-                        <option value="MINOR">MINOR</option>
-                        <option value="TRIVIAL">TRIVIAL</option>
+                        <option value="BLOCKER">{tCommon("enums.bugSeverity.BLOCKER")}</option>
+                        <option value="CRITICAL">{tCommon("enums.bugSeverity.CRITICAL")}</option>
+                        <option value="MAJOR">{tCommon("enums.bugSeverity.MAJOR")}</option>
+                        <option value="MINOR">{tCommon("enums.bugSeverity.MINOR")}</option>
+                        <option value="TRIVIAL">{tCommon("enums.bugSeverity.TRIVIAL")}</option>
                       </select>
                     </div>
 
@@ -275,7 +278,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                         htmlFor="edit-bug-assignee"
                         className="mb-1 block text-xs font-medium text-secondary"
                       >
-                        Assignee
+                        {t("assigneeLabel")}
                       </label>
                       <select
                         id="edit-bug-assignee"
@@ -283,7 +286,7 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                         onChange={(e) => setAssigneeId(e.target.value)}
                         className="h-9 w-full rounded-md border border-border-subtle bg-canvas px-2.5 text-sm text-primary"
                       >
-                        <option value="">Unassigned</option>
+                        <option value="">{tCommon("unassigned")}</option>
                         {members?.map((m) => (
                           <option key={m.userId} value={m.userId}>
                             {m.fullName} ({m.role})
@@ -362,10 +365,10 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                       onClick={() => setIsEditing(false)}
                       disabled={updateBug.isPending}
                     >
-                      Cancel
+                      {tCommon("cancel")}
                     </Button>
                     <Button onClick={() => void handleSave()} disabled={updateBug.isPending}>
-                      {updateBug.isPending ? "Saving..." : "Save Changes"}
+                      {updateBug.isPending ? tCommon("saving") : tCommon("saveChanges")}
                     </Button>
                   </div>
                 </div>
@@ -379,9 +382,9 @@ export function BugDrawer({ projectId, bugId, currentRole, onClose }: BugDrawerP
                       <p className="mt-0.5 font-medium text-primary">{bug.reporter.fullName}</p>
                     </div>
                     <div>
-                      <span className="text-secondary">Assignee</span>
+                      <span className="text-secondary">{t("assigneeLabel")}</span>
                       <p className="mt-0.5 font-medium text-primary">
-                        {bug.assignee ? bug.assignee.fullName : "Unassigned"}
+                        {bug.assignee ? bug.assignee.fullName : tCommon("unassigned")}
                       </p>
                     </div>
                     <div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTheme } from "@/components/providers/app-providers";
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
@@ -28,6 +29,7 @@ import {
   Settings,
   Sun,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
@@ -38,16 +40,18 @@ interface AppShellProps {
 }
 
 const PROJECT_NAV_ITEMS = [
-  { label: "Dashboard", icon: LayoutDashboard, segment: "" },
-  { label: "Requirements", icon: FileText, segment: "requirements" },
-  { label: "Test Cases", icon: CheckSquare, segment: "test-cases" },
-  { label: "Test Runs", icon: Play, segment: "test-runs" },
-  { label: "Bugs", icon: Bug, segment: "bugs" },
-  { label: "Traceability", icon: GitBranch, segment: "traceability" },
-  { label: "Audit Logs", icon: Activity, segment: "audit-logs" },
+  { key: "dashboard", icon: LayoutDashboard, segment: "" },
+  { key: "requirements", icon: FileText, segment: "requirements" },
+  { key: "testCases", icon: CheckSquare, segment: "test-cases" },
+  { key: "testRuns", icon: Play, segment: "test-runs" },
+  { key: "bugs", icon: Bug, segment: "bugs" },
+  { key: "traceability", icon: GitBranch, segment: "traceability" },
+  { key: "auditLogs", icon: Activity, segment: "audit-logs" },
 ] as const;
 
 export function AppShell({ children, breadcrumb }: AppShellProps) {
+  const tCommon = useTranslations("common");
+  const tNav = useTranslations("nav");
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams<{ projectId?: string }>();
@@ -116,7 +120,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
             variant="ghost"
             size="icon"
             onClick={() => setCollapsed((prev) => !prev)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? tCommon("expandSidebar") : tCommon("collapseSidebar")}
           >
             {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
@@ -133,13 +137,14 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
             )}
           >
             <FolderKanban className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Projects</span>}
+            {!collapsed && <span>{tNav("projects")}</span>}
           </Link>
 
           <div className="my-2 border-t border-border-subtle" />
 
           {PROJECT_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+            const label = tNav(item.key);
             if (activeProjectId) {
               const href =
                 item.segment === ""
@@ -148,7 +153,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               const isActive = item.segment === "" ? pathname === href : pathname.startsWith(href);
               return (
                 <Link
-                  key={item.label}
+                  key={item.key}
                   href={href}
                   className={cn(
                     "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
@@ -158,19 +163,19 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span>{item.label}</span>}
+                  {!collapsed && <span>{label}</span>}
                 </Link>
               );
             }
 
             return (
               <div
-                key={item.label}
-                title="Select a project first"
+                key={item.key}
+                title={tCommon("selectProjectFirst")}
                 className="flex cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-muted opacity-60"
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{item.label}</span>}
+                {!collapsed && <span>{label}</span>}
               </div>
             );
           })}
@@ -186,7 +191,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               )}
             >
               <Settings className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Settings</span>}
+              {!collapsed && <span>{tNav("settings")}</span>}
             </Link>
           )}
         </nav>
@@ -198,7 +203,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
                 <p className="truncate text-xs font-medium text-primary">{user.fullName}</p>
                 <p className="truncate text-[11px] text-muted">{user.email}</p>
               </div>
-              <Button variant="ghost" size="icon" onClick={handleLogout} title="Sign out">
+              <Button variant="ghost" size="icon" onClick={handleLogout} title={tCommon("signOut")}>
                 <LogOut className="h-4 w-4" />
               </Button>
             </div>
@@ -207,7 +212,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               variant="ghost"
               size="icon"
               onClick={handleLogout}
-              title="Sign out"
+              title={tCommon("signOut")}
               className="mx-auto flex"
             >
               <LogOut className="h-4 w-4" />
@@ -223,7 +228,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           <div className="flex items-center gap-3">
             {projects && projects.length > 0 && (
               <select
-                aria-label="Switch project"
+                aria-label={tCommon("switchProject")}
                 value={activeProject?.id ?? ""}
                 onChange={(e) => {
                   if (e.target.value) {
@@ -252,7 +257,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               className="hidden h-8 gap-2 px-2.5 text-xs text-muted sm:inline-flex"
             >
               <Search className="h-3.5 w-3.5" />
-              <span>Quick Jump...</span>
+              <span>{tCommon("quickJump")}</span>
               <kbd className="rounded border border-border-subtle bg-elevated px-1 font-mono text-[10px]">
                 ⌘K
               </kbd>
@@ -263,12 +268,13 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               </Badge>
             )}
             <NotificationBell projectId={activeProjectId} />
+            <LanguageSwitcher />
             <Button
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
-              aria-label="Toggle theme"
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-label={tCommon("toggleTheme")}
+              title={theme === "dark" ? tCommon("switchToLight") : tCommon("switchToDark")}
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>

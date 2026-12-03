@@ -21,6 +21,7 @@ export interface NotifyProjectUsersInput {
   explicitUserIds?: string[];
   type: NotificationType;
   title: string;
+  metadata?: Record<string, unknown> | null;
   link?: string | null;
 }
 
@@ -30,6 +31,7 @@ export interface EmitProjectEventInput {
   actorId: string | null;
   entityCode?: string | null;
   message: string;
+  metadata?: Record<string, unknown> | null;
   link?: string | null;
   recipientUserIds: string[];
 }
@@ -41,6 +43,7 @@ function toNotificationItem(row: NotificationRow): NotificationItem {
     projectId: row.projectId,
     type: row.type,
     title: row.title,
+    metadata: row.metadata ?? null,
     link: row.link,
     isRead: row.isRead,
     createdAt: row.createdAt.toISOString(),
@@ -137,6 +140,7 @@ export class NotificationsService {
         projectId: input.projectId,
         type: input.type,
         title: input.title.slice(0, 255),
+        metadata: input.metadata ?? null,
         link: input.link ?? null,
       })),
     );
@@ -151,6 +155,7 @@ export class NotificationsService {
       actorId: input.actorId,
       entityCode: input.entityCode ?? null,
       message: input.message,
+      metadata: input.metadata ?? null,
       link: input.link ?? null,
       recipientUserIds: input.recipientUserIds,
       timestamp: new Date().toISOString(),
