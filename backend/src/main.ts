@@ -60,7 +60,11 @@ async function bootstrap(): Promise<void> {
   });
 
   if (nodeEnv !== "production") {
-    patchNestJsSwagger();
+    try {
+      patchNestJsSwagger();
+    } catch {
+      // @nestjs/swagger v11+ restricts subpath exports in Node 22+
+    }
     const swaggerConfig = new DocumentBuilder()
       .setTitle("SpecTrace API")
       .setDescription("B2B SaaS End-to-End Test Lifecycle & Traceability Platform API")
