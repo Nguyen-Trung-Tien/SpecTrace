@@ -13,10 +13,12 @@ import { HealthController } from "./health/health.controller.js";
 import { AuditLogsModule } from "./modules/audit-logs/audit-logs.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard.js";
+import { BugsModule } from "./modules/bugs/bugs.module.js";
 import { CountersModule } from "./modules/counters/counters.module.js";
 import { ProjectsModule } from "./modules/projects/projects.module.js";
 import { RequirementsModule } from "./modules/requirements/requirements.module.js";
 import { TestCasesModule } from "./modules/test-cases/test-cases.module.js";
+import { TestRunsModule } from "./modules/test-runs/test-runs.module.js";
 
 @Module({
   imports: [
@@ -86,6 +88,8 @@ import { TestCasesModule } from "./modules/test-cases/test-cases.module.js";
     ProjectsModule,
     RequirementsModule,
     TestCasesModule,
+    TestRunsModule,
+    BugsModule,
   ],
   controllers: [HealthController],
   providers: [

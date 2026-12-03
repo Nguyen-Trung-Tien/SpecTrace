@@ -37,8 +37,8 @@ const PROJECT_NAV_ITEMS = [
   { label: "Dashboard", icon: LayoutDashboard, segment: null },
   { label: "Requirements", icon: FileText, segment: "requirements" },
   { label: "Test Cases", icon: CheckSquare, segment: "test-cases" },
-  { label: "Test Runs", icon: Play, segment: null },
-  { label: "Bugs", icon: Bug, segment: null },
+  { label: "Test Runs", icon: Play, segment: "test-runs" },
+  { label: "Bugs", icon: Bug, segment: "bugs" },
   { label: "Traceability", icon: GitBranch, segment: null },
   { label: "Audit Logs", icon: Activity, segment: null },
 ] as const;

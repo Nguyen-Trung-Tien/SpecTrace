@@ -1,0 +1,18 @@
+export type {
+  CompleteTestRunRequest,
+  CreateTestRunRequest,
+  ExecutedTestResultStatus,
+  RecordTestResultRequest,
+  StepResult,
+  TestCaseSnapshot,
+  TestResultItem,
+  TestResultLinkedBug,
+  TestResultStatus,
+  TestRunCounts,
+  TestRunDetail,
+  TestRunListQuery,
+  TestRunSortBy,
+  TestRunStatus,
+  TestRunSummary,
+  UpdateTestRunRequest,
+} from "@spectrace/shared";
