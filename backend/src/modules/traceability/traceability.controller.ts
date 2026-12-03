@@ -15,14 +15,14 @@ export class TraceabilityController {
   constructor(private readonly traceabilityService: TraceabilityService) {}
 
   @Get("traceability")
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @ApiOperation({ summary: "Get Requirement Traceability Matrix (RTM)" })
   async getMatrix(@Param("projectId") projectId: string, @Query() query: TraceabilityQueryDto) {
     return this.traceabilityService.getMatrix(projectId, query);
   }
 
   @Get("traceability/export")
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @Header("Content-Type", "text/csv; charset=utf-8")
   @ApiOperation({ summary: "Export filtered Traceability Matrix as formula-safe UTF-8 BOM CSV" })
   async exportCsv(
@@ -41,7 +41,7 @@ export class TraceabilityController {
   }
 
   @Get("dashboard/metrics")
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @ApiOperation({ summary: "Get project quality dashboard KPIs and chart datasets" })
   async getDashboardMetrics(@Param("projectId") projectId: string) {
     return this.traceabilityService.getDashboardMetrics(projectId);

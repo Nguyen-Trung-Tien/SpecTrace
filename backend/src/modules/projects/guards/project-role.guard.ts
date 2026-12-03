@@ -1,6 +1,6 @@
 import { type CanActivate, type ExecutionContext, HttpStatus, Injectable } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { ErrorCode, type ProjectRole } from "@spectrace/shared";
+import { ErrorCode, type ProjectRole, Role } from "@spectrace/shared";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AuthenticatedUser } from "../../../common/decorators/current-user.decorator.js";
@@ -66,7 +66,12 @@ export class ProjectRoleGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(membership.role)) {
+    if (
+      membership.role !== Role.ADMIN &&
+      allowedRoles &&
+      allowedRoles.length > 0 &&
+      !allowedRoles.includes(membership.role)
+    ) {
       throw new AppException(
         ErrorCode.PROJECT_FORBIDDEN_ROLE,
         HttpStatus.FORBIDDEN,

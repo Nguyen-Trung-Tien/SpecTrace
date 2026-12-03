@@ -101,4 +101,19 @@ describe("ProjectRoleGuard (Anti-IDOR)", () => {
     expect(allowed).toBe(true);
     expect(req.projectRole).toBe("ADMIN");
   });
+
+  it("grants ADMIN access even when route metadata only lists another role", async () => {
+    mockRepo.findActiveProjectById.mockResolvedValue({ id: validProjectId });
+    mockRepo.findMembership.mockResolvedValue({ role: "ADMIN" });
+    mockReflector.getAllAndOverride.mockReturnValue(["VIEWER"]);
+    const req: Record<string, unknown> = {
+      user: validUser,
+      params: { projectId: validProjectId },
+    };
+    const ctx = createContext(req);
+
+    const allowed = await guard.canActivate(ctx);
+    expect(allowed).toBe(true);
+    expect(req.projectRole).toBe("ADMIN");
+  });
 });

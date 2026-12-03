@@ -14,7 +14,7 @@ export class AuditLogsController {
   constructor(private readonly auditLogsService: AuditLogsService) {}
 
   @Get()
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @ApiOperation({ summary: "List project audit logs with pagination and filters" })
   async list(@Param("projectId") projectId: string, @Query() query: ListAuditLogsQueryDto) {
     return this.auditLogsService.listForProject(projectId, query);

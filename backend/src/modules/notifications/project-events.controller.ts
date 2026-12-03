@@ -18,7 +18,7 @@ export class ProjectEventsController {
   constructor(private readonly sseBroker: SseBrokerService) {}
 
   @Get()
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @ApiOperation({ summary: "Subscribe to realtime Server-Sent Events for a project" })
   stream(
     @Param("projectId") projectId: string,

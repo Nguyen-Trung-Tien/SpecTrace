@@ -14,7 +14,7 @@ export class SearchController {
   constructor(private readonly searchRepository: SearchRepository) {}
 
   @Get()
-  @Roles(Role.VIEWER)
+  @Roles(Role.ADMIN, Role.BA, Role.QA, Role.DEV, Role.VIEWER)
   @ApiOperation({ summary: "Fast project-wide search for Command Palette (pg_trgm + B-Tree code)" })
   async search(@Param("projectId") projectId: string, @Query() query: ProjectSearchQueryDto) {
     return this.searchRepository.searchProjectEntities(projectId, query.q, query.limit);
