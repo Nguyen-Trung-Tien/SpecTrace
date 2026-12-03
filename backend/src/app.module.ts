@@ -1,16 +1,34 @@
 import { randomUUID } from "node:crypto";
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { LoggerModule } from "nestjs-pino";
+import { ZodValidationPipe } from "nestjs-zod";
+import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
+import { TransformInterceptor } from "./common/interceptors/transform.interceptor.js";
 import { type BackendEnv, validateEnv } from "./config/env.schema.js";
 import { DatabaseModule } from "./database/database.module.js";
 import { HealthController } from "./health/health.controller.js";
+import { AuditLogsModule } from "./modules/audit-logs/audit-logs.module.js";
+import { AuthModule } from "./modules/auth/auth.module.js";
+import { JwtAuthGuard } from "./modules/auth/guards/jwt-auth.guard.js";
+import { ProjectsModule } from "./modules/projects/projects.module.js";
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
+    }),
+    ThrottlerModule.forRoot({
+      throttlers: [
+        {
+          name: "default",
+          ttl: 60_000,
+          limit: 100,
+        },
+      ],
     }),
     LoggerModule.forRootAsync({
       inject: [ConfigService],
@@ -59,7 +77,32 @@ import { HealthController } from "./health/health.controller.js";
       },
     }),
     DatabaseModule,
+    AuditLogsModule,
+    AuthModule,
+    ProjectsModule,
   ],
   controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_PIPE,
+      useClass: ZodValidationPipe,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TransformInterceptor,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+  ],
 })
 export class AppModule {}

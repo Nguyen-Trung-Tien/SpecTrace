@@ -8,17 +8,25 @@
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/database/migrate.ts",
+    "db:seed": "tsx src/database/seeds/seed.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.0.1",
     "@nestjs/common": "^11.0.12",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.0.12",
+    "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-fastify": "^11.0.12",
     "@nestjs/swagger": "^11.0.7",
+    "@nestjs/throttler": "^6.8.0",
     "@spectrace/shared": "workspace:*",
+    "argon2": "^0.45.2",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.2.1",
     "nestjs-pino": "^4.4.0",
     "nestjs-zod": "^4.3.1",
@@ -26,6 +34,7 @@
     "pino-http": "^10.4.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "uuidv7": "^1.2.1",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -33,6 +42,8 @@
     "@spectrace/config-typescript": "workspace:*",
     "@types/node": "^22.13.10",
     "@types/pg": "^8.11.11",
-    "pino-pretty": "^13.0.0"
+    "drizzle-kit": "^0.31.11",
+    "pino-pretty": "^13.0.0",
+    "tsx": "^4.23.15"
   }
 }

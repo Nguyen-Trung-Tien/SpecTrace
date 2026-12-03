@@ -3,11 +3,14 @@ import { ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import type { HealthCheckResponse } from "@spectrace/shared";
 import type { FastifyReply } from "fastify";
 import type { Pool } from "pg";
+import { Public } from "../common/decorators/public.decorator.js";
 import { PG_POOL } from "../database/database.module.js";
+import { Public } from "../common/decorators/public.decorator.js";
 
 const HEALTH_CHECK_TIMEOUT_MS = 1_000;
 
 @ApiTags("Health")
+@Public()
 @Controller("api/health")
 export class HealthController {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

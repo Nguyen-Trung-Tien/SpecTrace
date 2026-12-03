@@ -1,0 +1,68 @@
+"use client";
+
+import { refreshSessionWithMutex } from "@/lib/api-client";
+import { useAuthStore } from "@/stores/auth.store";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
+
+type Theme = "dark" | "light";
+
+interface ThemeContextValue {
+  theme: Theme;
+  toggleTheme: () => void;
+}
+
+const ThemeContext = createContext<ThemeContextValue>({
+  theme: "dark",
+  toggleTheme: () => {},
+});
+
+export function useTheme(): ThemeContextValue {
+  return useContext(ThemeContext);
+}
+
+export function AppProviders({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            retry: 1,
+            refetchOnWindowFocus: false,
+          },
+        },
+      }),
+  );
+
+  const [theme, setTheme] = useState<Theme>("dark");
+  const isInitialized = useAuthStore((s) => s.isInitialized);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("spectrace-theme");
+    const initial: Theme = saved === "light" ? "light" : "dark";
+    setTheme(initial);
+    document.documentElement.setAttribute("data-theme", initial);
+  }, []);
+
+  useEffect(() => {
+    if (!isInitialized) {
+      void refreshSessionWithMutex();
+    }
+  }, [isInitialized]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => {
+      const next: Theme = prev === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      window.localStorage.setItem("spectrace-theme", next);
+      return next;
+    });
+  };
+
+  return (
+    <ThemeContext.Provider value={{ theme, toggleTheme }}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </ThemeContext.Provider>
+  );
+}

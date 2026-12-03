@@ -1,3 +1,4 @@
+import { AppProviders } from "@/components/providers/app-providers";
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
@@ -32,7 +33,9 @@ export default function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen bg-canvas text-primary antialiased">{children}</body>
+      <body className="min-h-screen bg-canvas text-primary antialiased">
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

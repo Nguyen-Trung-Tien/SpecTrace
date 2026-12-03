@@ -1,9 +1,15 @@
 import { Global, Inject, Module, type OnModuleDestroy } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { type NodePgDatabase, drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import type { BackendEnv } from "../config/env.schema.js";
+import * as schema from "./schema/index.js";
 
 export const PG_POOL = Symbol("PG_POOL");
+export const DRIZZLE_DB = Symbol("DRIZZLE_DB");
+
+export type DrizzleDatabase = NodePgDatabase<typeof schema>;
+export type DbOrTx = DrizzleDatabase | Parameters<Parameters<DrizzleDatabase["transaction"]>[0]>[0];
 
 @Global()
 @Module({
@@ -21,8 +27,15 @@ export const PG_POOL = Symbol("PG_POOL");
         });
       },
     },
+    {
+      provide: DRIZZLE_DB,
+      inject: [PG_POOL],
+      useFactory: (pool: Pool): DrizzleDatabase => {
+        return drizzle(pool, { schema });
+      },
+    },
   ],
-  exports: [PG_POOL],
+  exports: [PG_POOL, DRIZZLE_DB],
 })
 export class DatabaseModule implements OnModuleDestroy {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}

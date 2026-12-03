@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const ProjectRoleSchema = z.enum(["ADMIN", "BA", "QA", "DEV", "VIEWER"]);
 export type ProjectRole = z.infer<typeof ProjectRoleSchema>;
+export const Role = ProjectRoleSchema.enum;
 
 export const CounterEntityTypeSchema = z.enum(["REQ", "TC", "TR", "BUG"]);
 export type CounterEntityType = z.infer<typeof CounterEntityTypeSchema>;
