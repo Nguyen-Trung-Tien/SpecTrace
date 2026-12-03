@@ -88,14 +88,14 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
   if (!isInitialized || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas">
+      <div className="flex h-dvh items-center justify-center bg-canvas">
         <div className="h-8 w-40 animate-pulse rounded-md bg-elevated" />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-canvas text-primary">
+    <div className="flex h-dvh overflow-hidden bg-canvas text-primary">
       {/* Sidebar */}
       <aside
         className={cn(
@@ -103,7 +103,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           collapsed ? "w-16" : "w-60",
         )}
       >
-        <div className="flex h-12 items-center justify-between border-b border-border-subtle px-3">
+        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-3">
           {!collapsed && (
             <Link href="/projects" className="flex items-center gap-2 font-semibold tracking-tight">
               <span className="flex h-6 w-6 items-center justify-center rounded bg-accent font-mono text-xs text-white">
@@ -122,7 +122,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           </Button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-2">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
           <Link
             href="/projects"
             className={cn(
@@ -191,7 +191,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           )}
         </nav>
 
-        <div className="border-t border-border-subtle p-3">
+        <div className="shrink-0 border-t border-border-subtle p-3">
           {!collapsed ? (
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -217,9 +217,9 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
       </aside>
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Topbar (48px) */}
-        <header className="flex h-12 items-center justify-between border-b border-border-subtle bg-elevated px-4">
+        <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-elevated px-4">
           <div className="flex items-center gap-3">
             {projects && projects.length > 0 && (
               <select
@@ -275,7 +275,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           </div>
         </header>
 
-        <main className="flex-1 p-6">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">{children}</main>
       </div>
 
       <CommandPalette
