@@ -1,48 +1,52 @@
 ---
 name: code-review
-description: Mandatory 7-point self-audit checklist for SpecTrace detecting IDOR, Race Conditions, Partial Updates, N+1 Queries, Stale Cache, Timezone Bugs, and SSE Memory Leaks.
+description: Audit SpecTrace diffs and modules against 7 silent failure classes (IDOR, race conditions, partial updates, N+1 queries, stale cache, timezone bugs, and SSE memory leaks). Use before reporting any coding task complete or reviewing PRs. Not for test generation (use write-tests).
 ---
 
-# Skill: 7-Point SpecTrace Self-Review Checklist
+# Code Review
 
-Before reporting ANY coding task as complete, inspect your entire git diff against all 7 silent failure classes below. If any check fails, fix it and re-verify before responding.
+Execute a deterministic static scan plus structured 7-class diff review before signing off on any code change in SpecTrace.
 
----
+## Progressive Disclosure Map
 
-## Check 1: IDOR (Insecure Direct Object Reference)
-- [ ] Are all domain endpoints nested under `/api/v1/projects/:projectId/...`?
-- [ ] Do all project controllers enforce `@UseGuards(JwtAuthGuard, ProjectRoleGuard)` and `@Roles(...)` matching `docs/01-prd/rbac-matrix.md`?
-- [ ] Does every Repository query (`findById`, `list`, `update`, `softDelete`) explicitly filter by `eq(table.projectId, projectId)` AND `isNull(table.deletedAt)`?
-- [ ] When linking entities (Requirement <-> Test Case, Test Run -> Test Cases, 1-Click Bug -> Result/Requirement, Bug Assignee), does the Service verify that EVERY referenced ID belongs to `:projectId`?
+| Need | Resource |
+| :--- | :--- |
+| Deep diagnostic signals & remediation for all 7 failure classes | [references/seven-failure-classes.md](references/seven-failure-classes.md) |
+| Bad vs Good SpecTrace code pairs for each failure class | [examples/anti-patterns-and-fixes.md](examples/anti-patterns-and-fixes.md) |
+| Standardized review sign-off report template | [resources/review-report-template.md](resources/review-report-template.md) |
+| Automated static code red-flag scanner (`--help` supported) | `scripts/static-audit.mjs` |
 
-## Check 2: Race Conditions & Concurrency
-- [ ] Are entity codes (`SPC-REQ-XXX`, `SPC-TC-XXX`, `SPC-TR-XXX`, `SPC-BUG-XXX`) generated exclusively via `project_counters` `ON CONFLICT DO UPDATE ... RETURNING` inside the creation transaction?
-- [ ] Does Requirement content update enforce Optimistic Locking (`WHERE id = :id AND version = :expectedVersion`), returning `409 REQ_VERSION_CONFLICT` on 0 updated rows?
-- [ ] Does Refresh Token rotation atomically revoke the old token and detect reuse of already-revoked tokens (`401 AUTH_TOKEN_REUSED` + family revocation)?
-- [ ] Are duplicate link/member inserts guarded by PostgreSQL unique constraints mapped to clean `409` domain errors?
+## State Check Before Starting
 
-## Check 3: Partial Updates & Transaction Boundaries
-- [ ] Does every multi-table write run inside a single `await db.transaction(async (tx) => { ... })`?
-- [ ] Is `tx` passed down to ALL repository calls and `AuditLogsService.record(tx, ...)` inside the transaction?
-- [ ] In `RequirementsService.update`, are Requirement update, `requirement_versions` insert, linked `test_cases` flagging (`NEEDS_REVIEW`), and `audit_logs` in the SAME transaction?
-- [ ] Are SSE events (`sseEventBus.emitToProject`) emitted strictly AFTER `db.transaction()` completes, never inside the transaction callback?
+1. Inspect changed files (`git diff --name-only` or `git status --short`) to identify affected layers (`db`, `shared`, `api`, `web`).
+2. Run the automated static audit first to catch mechanical violations immediately.
 
-## Check 4: N+1 Queries & Database Efficiency
-- [ ] Are there zero `await db...` or `await repository...` calls inside `for`, `while`, or `.map(async ...)` loops?
-- [ ] Do Traceability Matrix and list endpoints use `inArray(...)`, `JOIN`, or `DISTINCT ON` batch loading instead of per-row queries?
-- [ ] Do Dashboard metrics use PostgreSQL `COUNT(*) FILTER (WHERE ...)` aggregates rather than loading rows into Node.js memory?
+## Workflow
 
-## Check 5: Stale Frontend Cache & Optimistic UI Rollback
-- [ ] Does every TanStack Query mutation invalidate ALL affected cross-feature query keys (e.g., Requirement update invalidates `requirements`, `test-cases`, `traceability`, and `dashboard`)?
-- [ ] Does the SSE client listener invalidate matching Query Key Factory keys on incoming events?
-- [ ] Do Optimistic UI interactions (Kanban Bug drag-and-drop, Test Case step reorder) snapshot previous cache state and roll back cleanly on error (`403`/`422`)?
+1. **Run Static Red-Flag Audit:**
+   ```bash
+   node .agents/skills/code-review/scripts/static-audit.mjs .
+   ```
+   Resolve every `P0` violation before proceeding.
+2. **Audit All 7 Silent Failure Classes Against the Diff:**
+   Read [references/seven-failure-classes.md](references/seven-failure-classes.md) when reviewing non-trivial Service, Repository, SSE, or TanStack Query code:
+   - **Class 1 — IDOR:** Project-scoped routes (`/api/v1/projects/:projectId/...`), `JwtAuthGuard` + `ProjectRoleGuard` + `@Roles`, Repository `projectId` + `deletedAt IS NULL`, cross-entity ownership checks.
+   - **Class 2 — Race Conditions:** Atomic `project_counters` upsert, Optimistic Locking `expectedVersion`, Refresh Token reuse detection.
+   - **Class 3 — Partial Updates:** Multi-table writes inside a single `db.transaction(tx)` with `tx` passed to `AuditLogsService.record`, SSE emitted strictly AFTER commit.
+   - **Class 4 — N+1 Queries:** Zero `await db...` in loops; batched `inArray` / `DISTINCT ON` / `COUNT(*) FILTER`.
+   - **Class 5 — Stale Cache:** Complete cross-feature TanStack Query invalidation + SSE event sync + Optimistic UI rollback.
+   - **Class 6 — Timezone & Serialization:** `TIMESTAMPTZ` UTC everywhere; no `passwordHash`/`tokenHash` leaked in responses or Pino logs.
+   - **Class 7 — SSE Memory Leaks:** Idempotent `cleanup()` on `req.raw.on("close")` & `reply.raw.on("error")`, `clearInterval`, `Map` key pruning, per-user connection cap.
+3. **Severity Gate:**
+   - **P0 (Blocker):** IDOR, missing transaction on multi-table write, SSE before commit, XSS, secret leakage, uncleaned SSE timer. MUST fix before merge.
+   - **P1 (High):** N+1 query, missing cache invalidation, missing Optimistic Lock check. MUST fix before merge.
+   - **P2 (Medium):** Minor refactor or test gap; track explicitly.
 
-## Check 6: Timezone & Serialization Bugs
-- [ ] Do all new/modified database timestamp columns use `TIMESTAMPTZ` (`{ withTimezone: true }`)?
-- [ ] Are all API timestamps serialized as UTC ISO-8601 strings without local server timezone shifting?
-- [ ] Are `passwordHash`, `tokenHash`, and raw tokens completely excluded from API responses and Pino logs?
+## Failure Modes & Recovery
 
-## Check 7: SSE Resource & Memory Leaks
-- [ ] Does the SSE handler listen on BOTH `req.raw.on("close", cleanup)` and `reply.raw.on("error", cleanup)` with an idempotent `cleanup()`?
-- [ ] Does `cleanup()` clear the `25s` heartbeat `setInterval`, remove the client from `Map<projectId, Set>`, delete empty project entries from the `Map`, and decrement the per-user connection counter?
-- [ ] Does the broadcast loop check `!reply.raw.writableEnded && !reply.raw.destroyed` before writing frames?
+- **Script flags test fixture intentionally testing an unsafe pattern:** Verify whether the finding is inside a negative test fixture; never suppress production code findings.
+- **Any P0/P1 finding discovered:** Fix the root cause, re-run `static-audit.mjs`, and re-run `pnpm typecheck`, `pnpm lint`, and `pnpm test`.
+
+## Output Format
+
+Follow [resources/review-report-template.md](resources/review-report-template.md) summarizing status across all 7 classes, exact `file:line` findings, and final sign-off decision (`APPROVED` or `CHANGES_REQUIRED`).

@@ -1,56 +1,67 @@
 ---
 name: scaffold-feature
-description: End-to-end procedure for scaffolding a new vertical feature slice across Drizzle DB, @spectrace/shared, NestJS API, Next.js Web, and Tests in SpecTrace.
+description: Scaffold a new full-stack vertical feature slice across Drizzle DB, @spectrace/shared Zod contracts, NestJS API, Next.js features, and tests. Use when creating a new domain module or adding a new end-to-end capability to SpecTrace. Not for bug fixes (use bug-fix-flow) or standalone DB schema edits (use safe-migration).
 ---
 
-# Skill: Scaffold Full-Stack Feature Slice
+# Scaffold Feature
 
-Follow this exact sequence whenever implementing a new domain feature or extending an existing module in SpecTrace. Never skip steps or code Frontend before the `@spectrace/shared` contract exists.
+Build SpecTrace features strictly contract-first in vertical slices so database schemas, shared Zod contracts, NestJS guards, Next.js caches, and automated tests stay synchronized.
 
----
+## Progressive Disclosure Map
 
-## Step 1: Verify Specification & RBAC
-1. Read the corresponding Functional Requirement in `docs/01-prd/requirements-spec.md`.
-2. Check role permissions and anti-IDOR constraints in `docs/01-prd/rbac-matrix.md`.
-3. Confirm endpoint paths, HTTP methods, and `ErrorCode` values in `docs/02-architecture/api-conventions.md`.
+Load supporting files on demand rather than reading everything upfront:
 
-## Step 2: Database Layer (`apps/api/src/db/`)
-1. Verify table columns, `TIMESTAMPTZ` UTC types, `deleted_at`, and indexes in `docs/02-architecture/database-erd.md`.
-2. Add or update Drizzle schema files in `apps/api/src/db/schema/` following `.agents/rules/04-database-drizzle.md`.
-3. Export new tables/relations in `apps/api/src/db/schema/index.ts`.
-4. Generate and verify SQL migration using `.agents/skills/safe-migration/SKILL.md`.
+| Need | Resource |
+| :--- | :--- |
+| Layer boundaries, RBAC & TanStack Query invalidation matrix | [references/layer-contracts.md](references/layer-contracts.md) |
+| Annotated end-to-end `requirements` vertical slice reference | [examples/vertical-slice-requirement.md](examples/vertical-slice-requirement.md) |
+| Copy-ready layer templates (Zod, Repo, Service, Controller, Query Keys) | [resources/templates.md](resources/templates.md) |
+| Machine-readable file & export blueprint | [resources/feature-blueprint.json](resources/feature-blueprint.json) |
+| Automated feature directory & boundary validator | `scripts/verify-feature-structure.mjs` |
 
-## Step 3: Shared Contract (`packages/shared/src/`)
-1. Add or update enums in `packages/shared/src/enums/`.
-2. Add any new `ErrorCode` constants in `packages/shared/src/errors/`.
-3. Define request/response Zod schemas and inferred TypeScript types in `packages/shared/src/schemas/<feature>.schema.ts`.
-4. Export everything from `packages/shared/src/index.ts`.
-5. Run `pnpm --filter @spectrace/shared build` and verify zero TypeScript errors.
+## State Check Before Starting
 
-## Step 4: Backend Module (`apps/api/src/modules/<feature>/`)
-1. **Repository (`<feature>.repository.ts`):**
-   - Accept optional `tx?: DbOrTx`.
-   - Scope EVERY query by `projectId` and `isNull(table.deletedAt)`.
-   - Avoid N+1 queries (use `inArray`, joins, or SQL aggregates).
-2. **Service (`<feature>.service.ts`):**
-   - Wrap multi-table writes (including counter increment + audit log) in `db.transaction()`.
-   - Validate cross-entity ownership (all referenced IDs belong to `projectId`).
-   - Emit SSE events ONLY AFTER `db.transaction()` commits.
-3. **Controller (`<feature>.controller.ts`):**
-   - Mount under `projects/:projectId/<feature>`.
-   - Apply `@UseGuards(JwtAuthGuard, ProjectRoleGuard)` and `@Roles(...)`.
-   - Bind `nestjs-zod` DTOs created from `@spectrace/shared` schemas.
-4. Register the module in `apps/api/src/app.module.ts`.
+Verify workspace prerequisites before writing code:
+1. Check `docs/01-prd/requirements-spec.md`, `docs/01-prd/rbac-matrix.md`, and `docs/02-architecture/api-conventions.md` for the target feature's FR, role matrix, endpoint paths, and `ErrorCode` names.
+2. Confirm `@spectrace/shared` builds cleanly (`pnpm --filter @spectrace/shared build`) or inspect `packages/shared/src/index.ts`.
 
-## Step 5: Frontend Feature (`apps/web/src/features/<feature>/`)
-1. Create `hooks/query-keys.ts` with a deterministic Query Key Factory.
-2. Create `api/<feature>.api.ts` using the typed fetch client and `@spectrace/shared` types.
-3. Create `hooks/use-<feature>.ts` with `useQuery` and `useMutation` (invalidating all cross-feature query keys on success).
-4. Register any new SSE event types in the global SSE invalidation handler.
-5. Build components in `components/` using `shadcn/ui`, CSS variable tokens (no hardcoded hex), `zodResolver` with `@spectrace/shared` schemas, and explicit Loading/Empty/Error states.
-6. Connect the feature inside `apps/web/src/app/(dashboard)/projects/[projectId]/<feature>/page.tsx` keeping `page.tsx` as a thin Server Component where possible.
+## Workflow
 
-## Step 6: Tests & Self-Review
-1. Write Unit & Integration tests following `.agents/skills/write-tests/SKILL.md`.
-2. Run the 7-point audit in `.agents/skills/code-review/SKILL.md`.
-3. Execute `pnpm typecheck`, `pnpm lint`, and `pnpm test` after the final edit.
+1. **Database Schema & Migration (`apps/api/src/db/`)**
+   - Declare tables/columns in `snake_case` using `TIMESTAMPTZ` (UTC) and `deleted_at` for soft-deletable entities; export from `apps/api/src/db/schema/index.ts`.
+   - Generate and inspect the SQL migration using `.agents/skills/safe-migration/SKILL.md`.
+2. **Shared Contract First (`packages/shared/src/`)**
+   - Define enums, `ErrorCode` entries, and pure Zod request/response schemas (zero NestJS/Drizzle/React imports) and re-export from `packages/shared/src/index.ts`.
+   - Rebuild `@spectrace/shared` before touching `apps/api` or `apps/web`.
+3. **Backend 3-Layer Module (`apps/api/src/modules/<feature>/`)**
+   - **Repository:** Accept optional `tx?: DbOrTx`; scope every query by `projectId` and `isNull(table.deletedAt)`.
+   - **Service:** Wrap multi-table writes (plus `project_counters` & `AuditLogsService.record`) in `db.transaction()`; emit SSE events strictly AFTER commit.
+   - **Controller:** Mount under `projects/:projectId/<feature>`, apply `JwtAuthGuard`, `ProjectRoleGuard`, `@Roles(...)`, and `nestjs-zod` DTOs.
+4. **Frontend Feature Slice (`apps/web/src/features/<feature>/`)**
+   - Add `hooks/query-keys.ts`, `api/<feature>.api.ts`, `hooks/use-<feature>.ts` (cross-feature cache invalidation), and `components/` using Tailwind CSS variable tokens, `zodResolver`, and Loading/Empty/Error states.
+   - Wire into a thin App Router `page.tsx` and register SSE invalidation handlers if the feature emits events.
+   - For detailed layer contracts, read [references/layer-contracts.md](references/layer-contracts.md).
+
+## Failure Modes & Recovery
+
+- **Cross-app import error (`apps/api` ↔ `apps/web`):** Move shared types/schemas into `packages/shared` and rebuild `@spectrace/shared`.
+- **Missing `@spectrace/shared` exports in IDE/build:** Run `pnpm --filter @spectrace/shared build` before running `api` or `web` typecheck.
+- **SSE emitted before DB commit:** Move `sseEventBus.emitToProject(...)` outside `await this.db.transaction(...)`.
+
+## Validation Loop
+
+Run the validator and workspace checks after implementation; fix any failures and re-run before completing:
+```bash
+node .agents/skills/scaffold-feature/scripts/verify-feature-structure.mjs <feature-slug>
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+Complete `.agents/skills/code-review/SKILL.md` before finishing.
+
+## Output Format
+
+Report:
+1. **Files Created/Modified** across DB, `packages/shared`, `apps/api`, `apps/web`, and tests.
+2. **Structure Validator Output** (`verify-feature-structure.mjs`).
+3. **Checks Executed** (`typecheck`, `lint`, `test` with observed pass/fail counts).

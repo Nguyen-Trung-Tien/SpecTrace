@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SpecTraceFeatureBlueprint",
+  "layers": {
+    "shared": {
+      "root": "packages/shared/src",
+      "requiredExports": ["enums", "errors", "schemas"],
+      "allowedDependencies": ["zod"],
+      "forbiddenImports": ["@nestjs", "drizzle-orm", "react", "next"]
+    },
+    "api": {
+      "root": "apps/api/src/modules/<feature>",
+      "requiredFiles": [
+        "<feature>.module.ts",
+        "<feature>.controller.ts",
+        "<feature>.service.ts",
+        "<feature>.repository.ts"
+      ],
+      "requiredGuards": ["JwtAuthGuard", "ProjectRoleGuard"],
+      "routePrefix": "projects/:projectId/<feature>",
+      "repositoryMandatoryPredicates": ["projectId", "deletedAt IS NULL"]
+    },
+    "web": {
+      "root": "apps/web/src/features/<feature>",
+      "requiredDirectories": ["api", "components", "hooks", "types"],
+      "requiredFiles": ["hooks/query-keys.ts", "api/<feature>.api.ts"],
+      "routePage": "apps/web/src/app/(dashboard)/projects/[projectId]/<feature>/page.tsx"
+    },
+    "tests": {
+      "apiUnit": "apps/api/src/modules/<feature>/<feature>.service.spec.ts",
+      "apiIntegration": "apps/api/test/<feature>.e2e-spec.ts",
+      "webE2E": "apps/web/e2e/<feature>.spec.ts"
+    }
+  },
+  "crossFeatureInvalidations": {
+    "requirements": ["requirements", "test-cases", "traceability", "dashboard"],
+    "test-cases": ["test-cases", "requirements", "traceability", "dashboard"],
+    "test-runs": ["test-runs", "traceability", "dashboard"],
+    "bugs": ["bugs", "test-runs", "traceability", "dashboard"],
+    "projects": ["projects"]
+  }
+}

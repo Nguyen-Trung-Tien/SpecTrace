@@ -1,50 +1,51 @@
 ---
 name: write-tests
-description: Testing standards for SpecTrace using Vitest, Supertest (against PostgreSQL), and Playwright for Services, Guards, ACID Transactions, and E2E flows.
+description: Author deterministic Vitest unit, Supertest PostgreSQL integration, and Playwright E2E tests for SpecTrace Services, Guards, ACID transactions, concurrency, and SSE cleanup. Use when adding tests for a feature or reproducing a bug before fixing it. Not for static diff auditing (use code-review).
 ---
 
-# Skill: Writing Tests in SpecTrace
+# Write Tests
 
-Every feature or bug fix requires automated verification matching its risk profile. Never weaken assertions or skip tests (`it.skip`, `describe.skip`) to make a suite pass.
+Verify SpecTrace behavior across unit, PostgreSQL integration, and browser E2E layers without skipping specs, weakening assertions, or touching `spectrace_dev`.
 
----
+## Progressive Disclosure Map
 
-## 1. Test Pyramid & Tooling
+| Need | Resource |
+| :--- | :--- |
+| FR coverage matrix, 5-role seed fixtures & DB isolation rules | [references/test-matrix-and-fixtures.md](references/test-matrix-and-fixtures.md) |
+| Vitest + Supertest specs (IDOR, Counter Concurrency, Rollback, SSE Leak) | [examples/spec-patterns.md](examples/spec-patterns.md) |
+| Reusable feature test plan checklist | [resources/test-plan-template.md](resources/test-plan-template.md) |
+| Automated test hygiene scanner (`--help` supported) | `scripts/check-test-hygiene.mjs` |
 
-| Layer | Runner | Target | Database |
-| :--- | :--- | :--- | :--- |
-| **Shared Unit** | Vitest | `packages/shared` schemas, Bug state machine transitions, code formatters, CSV sanitizer | None |
-| **API Unit** | Vitest | Service business branching, RBAC Guard metadata logic, SSE Event Bus cleanup | Mocked repositories / streams |
-| **API Integration** | Vitest + Supertest | Full NestJS pipeline (`Guard -> ZodPipe -> Service -> Drizzle -> PostgreSQL 16`) | Real PostgreSQL (`TEST_DATABASE_URL`) |
-| **Frontend E2E** | Playwright | Critical cross-role user journeys in real browser | Live API + Test DB |
+## State Check Before Starting
 
----
+1. Confirm `TEST_DATABASE_URL` points to an isolated test database (`spectrace_test`), NEVER `spectrace_dev`.
+2. For bug fixes, follow `.agents/workflows/bug-fix-flow.md` and confirm the new regression test fails BEFORE applying the fix.
 
-## 2. Backend Service & Guard Unit Test Rules
+## Workflow
 
-1. **Test Both Success and Failure Error Codes:** Assert exact `AppException` `error.code` and HTTP status (e.g., `REQ_VERSION_CONFLICT`, `BUG_INVALID_TRANSITION`, `PROJECT_LAST_ADMIN`).
-2. **SSE Leak Test Standard:** When testing `SseEventBus` or `EventsController`, simulate 100 connect/disconnect cycles using mock `EventEmitter` streams and assert:
-   - Active subscriber count for `projectId` returns to `0`.
-   - Project key is pruned from the `Map`.
-   - Active heartbeat timers are cleared (`vi.getTimerCount() === 0`).
+1. **Plan Coverage Using the Test Matrix:**
+   Read [references/test-matrix-and-fixtures.md](references/test-matrix-and-fixtures.md) and map required tests across:
+   - **Shared Unit (Vitest):** Zod validation edges, Bug state transitions, CSV formula escaping, code formatter.
+   - **API Unit (Vitest):** Service branching, exact `AppException` `error.code`, and `SseEventBus` 100-cycle disconnect zero-leak test.
+   - **API Integration (Vitest + Supertest against `TEST_DATABASE_URL`):** All 5 RBAC roles + cross-project IDOR denial, 20-parallel `Promise.all` atomic counter test, ACID transaction rollback test, snapshot freeze immutability, 1-Click Bug inheritance.
+   - **Web E2E (Playwright):** Critical cross-role browser journeys.
+2. **Write Deterministic Specs:**
+   Follow [examples/spec-patterns.md](examples/spec-patterns.md); isolate fixtures per test (`beforeEach` truncate/seed), avoid `sleep` timers, and assert exact HTTP status + `error.code`.
+3. **Run Hygiene Scanner & Test Suites:**
+   ```bash
+   node .agents/skills/write-tests/scripts/check-test-hygiene.mjs .
+   pnpm test
+   pnpm --filter @spectrace/api test:e2e
+   ```
 
----
+## Failure Modes & Recovery
 
-## 3. PostgreSQL Integration Test Rules (`Supertest`)
+- **Tests fail due to shared DB state across suites:** Truncate tables with `RESTART IDENTITY CASCADE` in `beforeEach` or run Supertest suites with `--poolOptions.threads.singleThread` / `--fileParallelism=false`.
+- **Skipped or `.only` test flagged by hygiene check:** Remove `.skip`/`.only`, fix the underlying flakiness, and re-run.
 
-1. **Database Isolation:** Truncate tables or run clean seed fixtures in `beforeEach` against `TEST_DATABASE_URL` (never run integration tests against `spectrace_dev`).
-2. **Mandatory Security & Concurrency Suites:**
-   - **RBAC & Anti-IDOR Matrix:** For every project endpoint, verify authorized roles succeed (`200`/`201`), unauthorized roles in the same project get `403 PROJECT_FORBIDDEN_ROLE`, and members of Project B trying to access Project A resources (or link Project B Test Case into Project A Requirement) get `403`/`404`.
-   - **Atomic Counter Concurrency:** Fire `20` parallel `POST` requests with `Promise.all` and assert `20` unique sequential codes (`SPC-REQ-001` .. `SPC-REQ-020`) with zero `500` or `409` errors.
-   - **ACID Transaction Rollback:** Spy/mock an error on `AuditLogsService.record` during `RequirementsService.update` and assert `requirements.version` did NOT increment, no `requirement_versions` row was created, linked `test_cases` stayed `READY`, and no SSE event was emitted.
-   - **Test Case Snapshot Immutability:** Create a Test Run containing a Test Case, modify the original Test Case steps afterward, and assert the `test_results.test_case_snapshot` in the Test Run remains unchanged.
-   - **1-Click Bug Inheritance:** Create a Bug from a `FAIL` Test Result and assert `test_result_id`, `test_case_id`, `requirement_id`, `steps_to_reproduce`, and `environment` match the snapshot.
+## Output Format
 
----
-
-## 4. Playwright E2E Test Rules
-
-Keep Playwright specs focused on the 3 core closed-loop journeys:
-1. **Auth & Project RBAC:** Register/Login, switch project, verify `VIEWER` cannot see/trigger mutation buttons.
-2. **Impact Analysis Realtime Loop:** Open 2 browser contexts (BA + QA on same Project) → BA updates Requirement → QA receives SSE toast & `NEEDS_REVIEW` badge → QA opens Diff and clicks "Mark as Reviewed (Ready)".
-3. **Test Execution → Bug → Verify Loop:** QA executes Test Run → marks Step 2 `FAIL` → clicks 1-Click "Create Bug" → DEV moves Bug `OPEN` → `IN_PROGRESS` → `FIXED` → QA moves `VERIFIED` → `CLOSED` → verify Traceability Matrix reflects updated status.
+Report:
+1. **Tests Added/Updated** (file paths and scenarios covered).
+2. **Hygiene Check Output** (`check-test-hygiene.mjs`).
+3. **Observed Test Execution Output** (exact pass/fail counts for `pnpm test`, `test:e2e`, and Playwright if run).

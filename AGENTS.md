@@ -27,7 +27,7 @@ This file is the mandatory entry point for all AI coding agents working on **Spe
 
 ### Agent Rules, Skills & Workflows (`.agents/`)
 - **Rules (Always Enforce):** `.agents/rules/01-architecture.md` through `05-security-and-errors.md`.
-- **Skills (Read Before Executing Task Type):** `scaffold-feature`, `safe-migration`, `code-review`, `write-tests`.
+- **Skills (Read Before Executing Task Type):** `.agents/skills/<name>/` (`scaffold-feature`, `safe-migration`, `code-review`, `write-tests`) — each structured with `SKILL.md`, `references/`, `scripts/`, `examples/`, and `resources/`.
 - **Workflows:** `.agents/workflows/plan-before-code.md`, `.agents/workflows/bug-fix-flow.md`.
 
 ---
