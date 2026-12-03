@@ -1,5 +1,10 @@
 import { useAuthStore } from "@/stores/auth.store";
-import type { ApiErrorResponse, ApiSuccessResponse, AuthTokenResponse } from "@spectrace/shared";
+import type {
+  ApiErrorResponse,
+  ApiSuccessResponse,
+  AuthTokenResponse,
+  PaginationMeta,
+} from "@spectrace/shared";
 import { validateFrontendEnv } from "./env";
 
 export class ApiClientError extends Error {
@@ -66,7 +71,15 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   skipAuthRefresh?: boolean;
 }
 
-export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export interface PaginatedResult<T> {
+  items: T;
+  pagination: PaginationMeta;
+}
+
+export async function apiRequestEnvelope<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiSuccessResponse<T>> {
   const baseUrl = getBaseUrl();
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${baseUrl}${normalizedPath}`;
@@ -117,12 +130,31 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     );
   }
 
-  return json.data;
+  return json;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const envelope = await apiRequestEnvelope<T>(path, options);
+  return envelope.data;
 }
 
 export const apiClient = {
   get: <T>(path: string, options?: RequestOptions) =>
     apiRequest<T>(path, { ...options, method: "GET" }),
+  getPaginated: async <T>(path: string, options?: RequestOptions): Promise<PaginatedResult<T>> => {
+    const envelope = await apiRequestEnvelope<T>(path, { ...options, method: "GET" });
+    return {
+      items: envelope.data,
+      pagination: envelope.meta.pagination ?? {
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+        hasNextPage: false,
+        hasPrevPage: false,
+      },
+    };
+  },
   post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     apiRequest<T>(path, { ...options, method: "POST", body }),
   patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>

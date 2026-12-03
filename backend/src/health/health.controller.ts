@@ -5,7 +5,6 @@ import type { FastifyReply } from "fastify";
 import type { Pool } from "pg";
 import { Public } from "../common/decorators/public.decorator.js";
 import { PG_POOL } from "../database/database.module.js";
-import { Public } from "../common/decorators/public.decorator.js";
 
 const HEALTH_CHECK_TIMEOUT_MS = 1_000;
 

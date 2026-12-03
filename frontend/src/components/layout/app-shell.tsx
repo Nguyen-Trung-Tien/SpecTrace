@@ -33,15 +33,15 @@ interface AppShellProps {
   breadcrumb?: string;
 }
 
-const PHASE2_NAV_ITEMS = [
-  { label: "Dashboard", icon: LayoutDashboard },
-  { label: "Requirements", icon: FileText },
-  { label: "Test Cases", icon: CheckSquare },
-  { label: "Test Runs", icon: Play },
-  { label: "Bugs", icon: Bug },
-  { label: "Traceability", icon: GitBranch },
-  { label: "Audit Logs", icon: Activity },
-];
+const PROJECT_NAV_ITEMS = [
+  { label: "Dashboard", icon: LayoutDashboard, segment: null },
+  { label: "Requirements", icon: FileText, segment: "requirements" },
+  { label: "Test Cases", icon: CheckSquare, segment: "test-cases" },
+  { label: "Test Runs", icon: Play, segment: null },
+  { label: "Bugs", icon: Bug, segment: null },
+  { label: "Traceability", icon: GitBranch, segment: null },
+  { label: "Audit Logs", icon: Activity, segment: null },
+] as const;
 
 export function AppShell({ children, breadcrumb }: AppShellProps) {
   const router = useRouter();
@@ -131,12 +131,32 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
           <div className="my-2 border-t border-border-subtle" />
 
-          {PHASE2_NAV_ITEMS.map((item) => {
+          {PROJECT_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+            if (item.segment && activeProjectId) {
+              const href = `/projects/${activeProjectId}/${item.segment}`;
+              const isActive = pathname.startsWith(href);
+              return (
+                <Link
+                  key={item.label}
+                  href={href}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                    isActive
+                      ? "bg-active text-primary"
+                      : "text-secondary hover:bg-hover hover:text-primary",
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span>{item.label}</span>}
+                </Link>
+              );
+            }
+
             return (
               <div
                 key={item.label}
-                title={`${item.label} (Coming in Phase 2)`}
+                title={`${item.label} (Upcoming Phase)`}
                 className="flex cursor-not-allowed items-center justify-between rounded-md px-2.5 py-2 text-sm text-muted opacity-60"
               >
                 <div className="flex items-center gap-2.5">
@@ -145,7 +165,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
                 </div>
                 {!collapsed && (
                   <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-muted">
-                    P2
+                    Soon
                   </span>
                 )}
               </div>
