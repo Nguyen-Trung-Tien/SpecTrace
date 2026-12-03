@@ -1,6 +1,6 @@
 import { useAuthStore } from "@/stores/auth.store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiClient } from "./api-client";
+import { apiClient, refreshSessionWithMutex } from "./api-client";
 
 describe("apiClient Refresh Token Mutex", () => {
   const originalFetch = globalThis.fetch;
@@ -75,5 +75,30 @@ describe("apiClient Refresh Token Mutex", () => {
     expect(refreshCallCount).toBe(1);
     expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
     expect(useAuthStore.getState().accessToken).toBe("fresh-token");
+  });
+
+  it("sends /auth/refresh without Content-Type header when body is empty", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            accessToken: "fresh-token",
+            expiresIn: 900,
+            user: useAuthStore.getState().user,
+          },
+          meta: { requestId: "req-refresh", timestamp: "2026-12-03T10:00:00.000Z" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const token = await refreshSessionWithMutex();
+    expect(token).toBe("fresh-token");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const requestInit = fetchMock.mock.calls[0]?.[1];
+    expect(new Headers(requestInit?.headers).has("Content-Type")).toBe(false);
   });
 });

@@ -33,9 +33,6 @@ async function performTokenRefresh(): Promise<string | null> {
     const response = await fetch(`${baseUrl}/auth/refresh`, {
       method: "POST",
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-      },
     });
 
     if (!response.ok) {
