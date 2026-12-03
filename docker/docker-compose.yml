@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: spectrace-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-spectrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spectrace_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-spectrace_dev}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - spectrace_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spectrace} -d ${POSTGRES_DB:-spectrace_dev}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: spectrace-postgres-test
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-spectrace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spectrace_dev_password}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-spectrace_test}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "${POSTGRES_TEST_PORT:-5433}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-spectrace} -d ${POSTGRES_TEST_DB:-spectrace_test}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+volumes:
+  spectrace_pg_data:
