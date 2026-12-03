@@ -263,13 +263,14 @@
      - Server gửi comment heartbeat `: keep-alive\n\n` mỗi 25 giây để giữ kết nối qua Nginx/Load Balancer.
      - Khi client ngắt kết nối (`req.raw.on('close')`), server lập tức hủy subscription, clear timer heartbeat và giảm bộ đếm kết nối của user.
   3. **Persistent Notifications & Trạng thái Đã đọc (`notifications`):**
-     - **Ghi DB trước → Bắn SSE sau:** Mọi sự kiện cần thông báo cho người dùng phải được ghi vào bảng `notifications` (`user_id`, `project_id`, `type`, `title`, `link`, `is_read = false`) trước khi phát SSE sau khi transaction commit, đảm bảo người dùng offline không bị mất thông báo khi đăng nhập lại.
+     - **Ghi DB trước → Bắn SSE sau:** Mọi sự kiện cần thông báo cho người dùng phải được ghi vào bảng `notifications` (`user_id`, `project_id`, `type`, `title`, `metadata`, `link`, `is_read = false`) trước khi phát SSE sau khi transaction commit, đảm bảo người dùng offline không bị mất thông báo khi đăng nhập lại.
+     - **Đa ngôn ngữ hóa Thông báo (i18n):** Cột `title` giữ vai trò bản tóm tắt tiếng Anh mặc định (fallback), còn cột `metadata` (`JSONB`, nullable) lưu các tham số động (VD: `{ "code": "SPC-REQ-001", "version": 2, "impactedCount": 3 }`). Cả API `GET /api/notifications` lẫn payload SSE đều trả về `type` + `metadata` để Frontend render thông báo theo ngôn ngữ hiện tại (`notifications.<type>`).
      - Người dùng có thể xem danh sách thông báo kèm số lượng chưa đọc (`unreadCount`), đánh dấu đã đọc từng thông báo (`PATCH /api/notifications/:id/read`) hoặc đánh dấu tất cả đã đọc (`PATCH /api/notifications/read-all`).
 - **Tiêu chí Chấp nhận (Acceptance Criteria):**
   - **AC-09.1 (Nhận thông báo Impact Realtime qua SSE):**
     - *Given* QA đang mở trang Test Cases của Project `SPC` với kết nối SSE đang hoạt động.
     - *When* BA cập nhật nội dung `SPC-REQ-001` làm 3 Test Case chuyển sang `NEEDS_REVIEW`.
-    - *Then* trong vòng < 2 giây sau khi API trả về `200`, trình duyệt của QA nhận event `requirement.updated_impact`, hiển thị Toast thông báo *"SPC-REQ-001 updated to v2 — 3 test cases need review"* và TanStack Query tự động invalidate query danh sách Test Case + RTM.
+    - *Then* trong vòng < 2 giây sau khi API trả về `200`, trình duyệt của QA nhận event `requirement.updated_impact` kèm `metadata` (`{ "code": "SPC-REQ-001", "version": 2, "impactedCount": 3 }`), hiển thị Toast thông báo đã dịch theo locale hiện tại (VD `en`: *"SPC-REQ-001 updated to v2 — 3 test cases need review"* hoặc `vi` tương ứng) và TanStack Query tự động invalidate query danh sách Test Case + RTM.
   - **AC-09.2 (Dọn dẹp kết nối SSE khi ngắt):**
     - *Given* có 5 client đang kết nối SSE vào Project `SPC`.
     - *When* 3 client đóng tab trình duyệt.
@@ -312,3 +313,9 @@
 - Toàn bộ request API gắn `X-Request-Id` (UUID) và log ra stdout dạng JSON có cấu trúc qua `nestjs-pino`.
 - Tự động che giấu (redact) các trường nhạy cảm (`password`, `passwordHash`, `authorization`, `cookie`, `refreshToken`, `accessToken`) trong mọi bản ghi log.
 - **Health Check (`GET /api/health`):** Backend cung cấp endpoint công khai `GET /api/health` kiểm tra trạng thái ứng dụng và kết nối PostgreSQL (`SELECT 1`), trả về `200 OK` (khi DB sẵn sàng) hoặc `503 Service Unavailable` (khi mất kết nối DB). Endpoint này được dùng làm `healthcheck` trong `docker/docker-compose.yml` để đảm bảo `frontend` chỉ khởi chạy khi `backend` đã sẵn sàng.
+
+### NFR-07: Đa ngôn ngữ (Internationalization — i18n `en` ↔ `vi`)
+- **Cơ chế & Routing:** Frontend hỗ trợ chuyển đổi mượt mà giữa tiếng Anh (`en`, mặc định) và tiếng Việt (`vi`) bằng thư viện `next-intl` đọc từ cookie `NEXT_LOCALE`. Tuyệt đối **không** thêm URL prefix `/en/` hay `/vi/` vào đường dẫn để giữ sạch cấu trúc routing và URL `searchParams`.
+- **Phạm vi áp dụng:** Chỉ áp dụng i18n cho giao diện người dùng (UI chrome, nhãn điều hướng, nút bấm, badge trạng thái, thông báo hệ thống/SSE, bảng mã lỗi `errors.<CODE>` và thông điệp validation form). **Không** đa ngôn ngữ hóa nội dung nghiệp vụ do người dùng nhập (`title`, `description`, `steps`, `actual_notes`).
+- **Định dạng Dữ liệu theo Locale:** Mọi mốc thời gian `TIMESTAMPTZ` (UTC) trả về từ API phải được định dạng hiển thị trên Frontend theo locale hiện tại (`en` hoặc `vi`) và múi giờ trình duyệt của người dùng.
+- **Ranh giới Backend / Frontend:** Backend **không** dịch thông báo lỗi; API chỉ trả về `error.code` chuẩn từ `@spectrace/shared` (kèm `message` tiếng Anh cho log), Frontend chịu trách nhiệm ánh xạ `error.code` sang thông báo tương ứng trong `frontend/messages/{locale}.json`.

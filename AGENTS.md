@@ -44,6 +44,7 @@ This file is the mandatory entry point for all AI coding agents working on **Spe
 6. **UTC Everywhere:** All PostgreSQL timestamps MUST use `TIMESTAMPTZ` stored in UTC. Format dates on the client.
 7. **Strict Type Safety & Zero Secrets:** Forbid `any`, `@ts-ignore`, unvalidated JSON casts, and logging passwords/tokens/cookies.
 8. **No Fake Passes:** Never skip tests, weaken assertions, or claim completion without running typecheck, lint, and tests after the final edit.
+9. **Cookie-Based i18n (`en` ↔ `vi`) & Zero Hardcoded UI Copy:** Frontend MUST use `next-intl` reading the `NEXT_LOCALE` cookie (default `en`, no `/en/` or `/vi/` URL prefixes) with type-safe `IntlMessages`, and MUST NOT hardcode display strings in JSX (always update both `frontend/messages/en.json` and `frontend/messages/vi.json`). Backend MUST NOT translate messages—return standardized `error.code` from `@spectrace/shared` and store `notifications.metadata` (`JSONB`) for client-side localization.
 
 ---
 

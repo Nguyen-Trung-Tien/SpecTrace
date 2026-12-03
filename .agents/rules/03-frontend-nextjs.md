@@ -69,3 +69,16 @@ src/features/<feature>/
 3. **Preserve Context & URL State:**
    - Synchronize all table filters, search queries, pagination (`page`, `limit`), and Slide-over Drawer ID (`?drawerId=...`) with URL `searchParams` so F5 reload and shared links preserve exact state.
    - Every primary route group in `frontend/src/app/` MUST include `loading.tsx` (Skeleton), `error.tsx` (Error Boundary with Retry), and `not-found.tsx`.
+
+---
+
+## 6. Internationalization (i18n — `next-intl` Cookie-Based)
+
+1. **Cookie-Based Locale (No URL Prefixes):** Use `next-intl` reading the `NEXT_LOCALE` cookie (`en` default, supporting `en` and `vi`). NEVER add `/en/` or `/vi/` URL path prefixes so routing and URL `searchParams` stay clean. Language switching sets `NEXT_LOCALE` (`Path=/; Max-Age=31536000; SameSite=Lax`) and calls `router.refresh()`.
+2. **Zero Hardcoded UI Strings & Type-Safety:** Enable strict `IntlMessages` type-safety (mapped to `frontend/messages/en.json`). Every UI label, button, status badge, empty state, toast, and validation message MUST use `useTranslations("<namespace>")` or `getTranslations("<namespace>")` — NEVER hardcode display strings in JSX.
+3. **Synchronized Message Files:** Always update BOTH `frontend/messages/en.json` and `frontend/messages/vi.json` in lockstep using the 10 standard namespaces: `common`, `auth`, `projects`, `requirements`, `testCases`, `testRuns`, `bugs`, `matrix`, `notifications`, `errors`.
+4. **Error, Validation & Date Formatting:**
+   - Map backend `error.code` to `errors.<CODE>` (never rely on translating server `error.message`).
+   - Map shared `@spectrace/shared` Zod validation issues on the client via a custom Zod error map to `next-intl` keys.
+   - Render `notifications` using `type` + `metadata` (`notifications.<type>`) with `title` as fallback.
+   - Format all UTC `TIMESTAMPTZ` values on the client using `next-intl`'s `useFormatter()` according to the active locale.

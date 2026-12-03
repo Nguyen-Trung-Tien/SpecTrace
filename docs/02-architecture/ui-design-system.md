@@ -87,7 +87,7 @@
 ```text
 +-----------------------------------------------------------------------+
 | [Sidebar 240px] | [Topbar 48px: Project Switcher | Breadcrumb | Ctrl+K|
-|                 |               SSE Status Dot | Theme | User Avatar] |
+|                 |       SSE Dot | EN/VI Switcher | Theme | User Avatar] |
 | - Dashboard     +-----------------------------------------------------+
 | - Requirements  |                                                     |
 | - Test Cases    |  Main Workspace Content (max-width fluid, p-6)      |
@@ -104,7 +104,7 @@
 - **Sidebar:** Chiều rộng `240px` (có thể thu gọn thành `64px` icon-only). Mục `Test Cases` hiển thị badge đếm số Test Case đang `NEEDS_REVIEW` bằng màu `--status-warning` theo thời gian thực.
 - **Topbar (`48px`):**
   - Trái: Project Switcher dropdown + Breadcrumb hiện tại.
-  - Phải: Nút giả lập thanh tìm kiếm `Search or jump... [Ctrl+K]`, đèn báo trạng thái SSE (Xanh lá = Live, Vàng = Reconnecting), nút chuyển Dark/Light Mode, User Menu.
+  - Phải: Nút giả lập thanh tìm kiếm `Search or jump... [Ctrl+K]`, đèn báo trạng thái SSE (Xanh lá = Live, Vàng = Reconnecting), **nút chuyển ngôn ngữ `EN / VI`**, nút chuyển Dark/Light Mode, User Menu. (Nút chuyển `EN / VI` cũng được đặt tại trang `/login` để người dùng chọn ngôn ngữ trước khi đăng nhập).
 
 ### 4.2. Command Palette (`Ctrl+K` / `Cmd+K`)
 - Bật qua phím tắt toàn cục hoặc click thanh Topbar.
@@ -162,3 +162,23 @@
    - `loading.tsx`: Skeleton UI khớp layout bảng/Kanban.
    - `error.tsx`: Error Boundary thân thiện kèm nút Reset/Retry và hiển thị `x-request-id`.
    - `not-found.tsx`: Trang 404 điều hướng an toàn về danh sách Project.
+
+---
+
+## 6. Quy chuẩn Đa ngôn ngữ (i18n — `next-intl` Cookie-Based)
+
+1. **Cơ chế Cookie-Based (Không dùng URL Prefix):**
+   - Sử dụng thư viện `next-intl` đọc locale từ cookie `NEXT_LOCALE` (mặc định `en`, hỗ trợ `en` và `vi`).
+   - **Không** thêm `/en/` hay `/vi/` vào URL path nhằm giữ sạch cấu trúc routing và bảo toàn URL `searchParams` (`?drawerId=...`, bộ lọc bảng, phân trang).
+   - Khi người dùng bấm **Language Switcher (`EN / VI`)** ở Topbar hoặc trang `/login`: client set cookie `NEXT_LOCALE=<en|vi>` (`Path=/; Max-Age=31536000; SameSite=Lax`) và gọi `router.refresh()` để Server Components và Client Components tải lại đúng bộ từ điển.
+2. **Cấu trúc File Dịch & Namespace (`frontend/messages/`):**
+   - Duy trì 2 file đồng bộ: `frontend/messages/en.json` và `frontend/messages/vi.json`.
+   - Chia theo 10 namespace chuẩn: `common`, `auth`, `projects`, `requirements`, `testCases`, `testRuns`, `bugs`, `matrix`, `notifications`, `errors`.
+3. **Type-Safety & Cấm Hardcode Text UI:**
+   - Bật type-safety cho translation keys thông qua khai báo `IntlMessages` (`global.d.ts` ánh xạ trực tiếp tới `messages/en.json`) để TypeScript báo lỗi compile-time nếu thiếu key hoặc gõ sai namespace.
+   - **Cấm** hardcode chuỗi hiển thị UI trực tiếp trong JSX (nhãn nút, tiêu đề cột, badge trạng thái, empty state, toast, validation message).
+   - Phạm vi chỉ áp dụng cho UI, trạng thái, thông báo, error mapping (`errors.<CODE>`) và form validation; không dịch nội dung dữ liệu do người dùng nhập.
+4. **Quy tắc Format Ngày/Giờ theo Locale:**
+   - Mọi mốc thời gian `TIMESTAMPTZ` (UTC) từ Backend được định dạng trên client bằng `useFormatter()` của `next-intl` (hoặc `Intl.DateTimeFormat(locale, ...)`):
+     - Locale `en`: hiển thị theo chuẩn tiếng Anh (VD: `Dec 3, 2026, 11:30 PM`).
+     - Locale `vi`: hiển thị theo chuẩn tiếng Việt (VD: `03/12/2026, 23:30`).

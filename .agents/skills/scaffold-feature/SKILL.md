@@ -39,6 +39,7 @@ Verify workspace prerequisites before writing code:
    - **Controller:** Mount under `projects/:projectId/<feature>`, apply `JwtAuthGuard`, `ProjectRoleGuard`, `@Roles(...)`, `nestjs-zod` DTOs, and mandatory Swagger decorators (`@ApiTags`, `@ApiBearerAuth`, `@ApiOperation`, `@ApiResponse`) so `/api/docs` stays synchronized.
 4. **Frontend Feature Slice (`frontend/src/features/<feature>/`)**
    - Add `hooks/query-keys.ts`, `api/<feature>.api.ts`, `hooks/use-<feature>.ts` (cross-feature cache invalidation), and `components/` using Tailwind CSS variable tokens, `zodResolver`, and Loading/Empty/Error states.
+   - **Mandatory i18n (`next-intl`):** Never hardcode UI strings in JSX. Use `useTranslations("<namespace>")` / `getTranslations("<namespace>")`, format UTC dates with `useFormatter()`, map backend `error.code` to `errors.<CODE>`, and update **both** `frontend/messages/en.json` and `frontend/messages/vi.json` simultaneously (including any new `errors.<CODE>` or `notifications.<type>` keys).
    - Wire into a thin App Router `page.tsx` and register SSE invalidation handlers if the feature emits events.
    - For detailed layer contracts, read [references/layer-contracts.md](references/layer-contracts.md).
 
@@ -47,6 +48,7 @@ Verify workspace prerequisites before writing code:
 - **Cross-app import error (`backend/` ↔ `frontend/`):** Move shared types/schemas into `packages/shared` and rebuild `@spectrace/shared`.
 - **Missing `@spectrace/shared` exports in IDE/build:** Run `pnpm --filter @spectrace/shared build` before running `api` or `web` typecheck.
 - **SSE emitted before DB commit:** Move `sseEventBus.emitToProject(...)` outside `await this.db.transaction(...)`.
+- **Missing or mismatched i18n keys (`IntlMessages` typecheck error):** Ensure every new translation key added in JSX or `errors.<CODE>` is present in both `frontend/messages/en.json` and `frontend/messages/vi.json` under the matching namespace.
 
 ## Validation Loop
 

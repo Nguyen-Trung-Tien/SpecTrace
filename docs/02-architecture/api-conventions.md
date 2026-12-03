@@ -76,6 +76,8 @@
 ```
 
 ### 2.3. Phản hồi Lỗi (Error Envelope)
+> **Quy tắc Ranh giới Đa ngôn ngữ (i18n Error Boundary):** Backend **không** dịch `error.message` sang tiếng Việt hay theo header `Accept-Language`. `error.message` luôn giữ bằng tiếng Anh để phục vụ log/debugging, còn Frontend dùng `error.code` để ánh xạ sang key `errors.<CODE>` trong `frontend/messages/{locale}.json`.
+
 ```json
 {
   "success": false,
@@ -186,8 +188,8 @@
 | `GET` | `/projects/:projectId/traceability/export` | `VIEWER+` | Tải file CSV RTM đã sanitize công thức |
 | `GET` | `/projects/:projectId/dashboard/metrics` | `VIEWER+` | KPI & dữ liệu biểu đồ chất lượng dự án |
 | `GET` | `/projects/:projectId/audit-logs` | `VIEWER+` | Nhật ký kiểm toán phân trang (lọc theo `entityType`, `entityId`, `action`, `actorId`) |
-| `GET` | `/projects/:projectId/events` | `VIEWER+` | Luồng SSE thời gian thực (`text/event-stream`) |
-| `GET` | `/api/notifications` | Authenticated | Danh sách thông báo của user hiện tại (kèm `unreadCount`, phân trang) |
+| `GET` | `/projects/:projectId/events` | `VIEWER+` | Luồng SSE thời gian thực (`text/event-stream`, payload kèm `metadata` để Frontend dịch theo locale) |
+| `GET` | `/api/notifications` | Authenticated | Danh sách thông báo của user hiện tại (kèm `type`, `metadata`, `title` fallback, `unreadCount`, phân trang) |
 | `PATCH` | `/api/notifications/:id/read` | Authenticated | Đánh dấu 1 thông báo là đã đọc (`is_read = true`, scoped theo `user_id`) |
 | `PATCH` | `/api/notifications/read-all` | Authenticated | Đánh dấu tất cả thông báo chưa đọc của user hiện tại là đã đọc |
 | `GET` | `/api/health` | Public | Health check tổng hợp (trạng thái app + `SELECT 1` PostgreSQL; `200 OK` / `503 Service Unavailable`; dùng cho Docker `healthcheck`) |

@@ -231,6 +231,7 @@ erDiagram
         uuid project_id FK
         notification_type type
         varchar_255 title
+        jsonb metadata "Nullable"
         varchar_500 link
         boolean is_read
         timestamptz created_at
@@ -515,7 +516,8 @@ Lưu trữ lịch sử thông báo bền vững theo từng người dùng trư�
 | `user_id` | `UUID` | NO | - | `FK -> users(id) ON DELETE CASCADE` | Người nhận thông báo |
 | `project_id` | `UUID` | NO | - | `FK -> projects(id) ON DELETE CASCADE` | Dự án phát sinh thông báo |
 | `type` | `notification_type` | NO | - | - | Loại thông báo |
-| `title` | `VARCHAR(255)` | NO | - | - | Nội dung tóm tắt hiển thị ở chuông thông báo |
+| `title` | `VARCHAR(255)` | NO | - | - | Nội dung tóm tắt tiếng Anh mặc định (dùng làm fallback khi thiếu key/metadata) |
+| `metadata` | `JSONB` | YES | `NULL` | - | Tham số động phục vụ render i18n trên Frontend theo `type` (VD: `{ "code": "SPC-REQ-001", "version": 2, "impactedCount": 3 }`) |
 | `link` | `VARCHAR(500)` | YES | `NULL` | - | Đường dẫn điều hướng nội bộ (VD: `/projects/:id/test-cases?status=NEEDS_REVIEW`) |
 | `is_read` | `BOOLEAN` | NO | `false` | - | Trạng thái đã đọc (`true`/`false`) |
 | `created_at` | `TIMESTAMPTZ` | NO | `NOW()` | - | Thời điểm tạo thông báo (UTC) |
@@ -585,6 +587,15 @@ Lưu trữ lịch sử thông báo bền vững theo từng người dùng trư�
   "before": { "version": 1, "status": "APPROVED" },
   "after": { "version": 2, "status": "APPROVED" },
   "impact": { "flaggedTestCaseIds": ["..."], "flaggedCount": 3 }
+}
+```
+
+### 5.5. `notifications.metadata`
+```json
+{
+  "code": "SPC-REQ-001",
+  "version": 2,
+  "impactedCount": 3
 }
 ```
 
