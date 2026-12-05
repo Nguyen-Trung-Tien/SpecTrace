@@ -169,10 +169,10 @@ export function TraceabilityView({ projectId }: { projectId: string }) {
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border-subtle bg-elevated text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              <th className="px-4 py-3">{t("requirementColumn")}</th>
-              <th className="px-4 py-3">{t("linkedTestCasesColumn")}</th>
-              <th className="px-4 py-3">{t("latestRunColumn")}</th>
-              <th className="px-4 py-3">{t("openBugsColumn")}</th>
+              <th className="min-w-[200px] px-4 py-3">{t("requirementColumn")}</th>
+              <th className="min-w-[200px] px-4 py-3">{t("linkedTestCasesColumn")}</th>
+              <th className="whitespace-nowrap px-4 py-3">{t("latestRunColumn")}</th>
+              <th className="whitespace-nowrap px-4 py-3">{t("openBugsColumn")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">

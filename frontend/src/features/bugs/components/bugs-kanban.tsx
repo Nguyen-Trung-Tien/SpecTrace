@@ -104,15 +104,15 @@ function KanbanColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex w-64 shrink-0 flex-col rounded-lg border border-border-subtle bg-canvas p-2.5 transition-colors",
+        "flex min-w-[200px] flex-1 flex-col rounded-lg border border-border-subtle bg-canvas p-2.5 transition-colors",
         isOver && "border-accent bg-accent-subtle/20",
       )}
     >
-      <div className="mb-2.5 flex items-center justify-between px-1">
-        <span className="text-xs font-semibold uppercase tracking-wider text-secondary">
+      <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
+        <span className="truncate text-xs font-semibold uppercase tracking-wider text-secondary">
           {label}
         </span>
-        <span className="rounded-full bg-elevated px-2 py-0.5 text-xs font-medium text-secondary">
+        <span className="shrink-0 rounded-full bg-elevated px-2 py-0.5 text-xs font-medium text-secondary">
           {count}
         </span>
       </div>

@@ -157,22 +157,22 @@ export function TestRunsList({ projectId }: { projectId: string }) {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border-subtle bg-elevated/60">
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("codeColumn")}
                   </th>
                   <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("nameColumn")}
                   </th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("statusColumn")}
                   </th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("environmentColumn")}
                   </th>
-                  <th className="w-56 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="min-w-[140px] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("progressColumn")}
                   </th>
-                  <th className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                  <th className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary">
                     {t("createdColumn")}
                   </th>
                 </tr>

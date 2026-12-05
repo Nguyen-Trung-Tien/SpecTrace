@@ -23,14 +23,18 @@ export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
         accessorKey: "code",
         header: t("codeColumn"),
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-accent">{row.original.code}</span>
+          <span className="whitespace-nowrap font-mono text-xs font-semibold text-accent">
+            {row.original.code}
+          </span>
         ),
       },
       {
         accessorKey: "title",
         header: t("titleColumn"),
         cell: ({ row }) => (
-          <div className="max-w-md truncate font-medium text-primary">{row.original.title}</div>
+          <div className="min-w-[180px] max-w-xs line-clamp-2 font-medium text-primary xl:max-w-sm">
+            {row.original.title}
+          </div>
         ),
       },
       {
@@ -67,7 +71,7 @@ export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
         id: "assignee",
         header: t("assigneeColumn"),
         cell: ({ row }) => (
-          <span className="text-xs text-secondary">
+          <span className="whitespace-nowrap text-xs text-secondary">
             {row.original.assignee ? row.original.assignee.fullName : tCommon("unassigned")}
           </span>
         ),
@@ -76,7 +80,9 @@ export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
         accessorKey: "updatedAt",
         header: t("updatedColumn"),
         cell: ({ row }) => (
-          <span className="text-xs text-secondary">{dateOnly(row.original.updatedAt)}</span>
+          <span className="whitespace-nowrap text-xs text-secondary">
+            {dateOnly(row.original.updatedAt)}
+          </span>
         ),
       },
     ],
@@ -98,7 +104,7 @@ export function BugsTable({ bugs, onSelectBug }: BugsTableProps) {
               {hg.headers.map((header) => (
                 <th
                   key={header.id}
-                  className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary"
+                  className="whitespace-nowrap px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-secondary"
                 >
                   {flexRender(header.column.columnDef.header, header.getContext())}
                 </th>

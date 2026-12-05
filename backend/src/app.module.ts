@@ -22,6 +22,7 @@ import { SearchModule } from "./modules/search/search.module.js";
 import { TestCasesModule } from "./modules/test-cases/test-cases.module.js";
 import { TestRunsModule } from "./modules/test-runs/test-runs.module.js";
 import { TraceabilityModule } from "./modules/traceability/traceability.module.js";
+import { UsersModule } from "./modules/users/users.module.js";
 
 @Module({
   imports: [
@@ -96,6 +97,7 @@ import { TraceabilityModule } from "./modules/traceability/traceability.module.j
     BugsModule,
     TraceabilityModule,
     SearchModule,
+    UsersModule,
   ],
   controllers: [HealthController],
   providers: [

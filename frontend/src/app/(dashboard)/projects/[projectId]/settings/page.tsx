@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useUsersList } from "@/features/users/hooks/use-users";
 import { apiClient } from "@/lib/api-client";
 import { useTranslateError, useTranslateZodIssue } from "@/lib/i18n-helpers";
 import {
@@ -18,6 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
 
@@ -40,6 +42,7 @@ export default function ProjectSettingsPage() {
 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<ProjectRole>("QA");
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [memberFeedback, setMemberFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -69,6 +72,15 @@ export default function ProjectSettingsPage() {
   }, [project]);
 
   const isAdmin = project?.myRole === "ADMIN";
+
+  const { data: activeUsersData } = useUsersList(
+    { q: inviteEmail.trim() || undefined, isActive: "true", limit: 15 },
+    Boolean(isAdmin),
+  );
+  const memberEmails = new Set((members ?? []).map((m) => m.email.toLowerCase()));
+  const candidateUsers = (activeUsersData?.items ?? []).filter(
+    (u) => !memberEmails.has(u.email.toLowerCase()),
+  );
 
   const updateProjectMutation = useMutation({
     mutationFn: (payload: { name?: string; description?: string | null }) =>
@@ -288,35 +300,73 @@ export default function ProjectSettingsPage() {
                 )}
 
                 {isAdmin && (
-                  <form
-                    onSubmit={handleAddMember}
-                    className="flex flex-col gap-2 rounded-md border border-border-subtle bg-elevated p-3 sm:flex-row"
-                  >
-                    <Input
-                      type="email"
-                      placeholder={t("inviteEmailPlaceholder")}
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      required
-                      className="flex-1 bg-surface"
-                    />
-                    <select
-                      aria-label={t("yourRole")}
-                      value={inviteRole}
-                      onChange={(e) => setInviteRole(e.target.value as ProjectRole)}
-                      className="h-9 rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-primary"
+                  <div className="space-y-2">
+                    <form
+                      onSubmit={handleAddMember}
+                      className="flex flex-col gap-2 rounded-md border border-border-subtle bg-elevated p-3 sm:flex-row"
                     >
-                      {ProjectRoleSchema.options.map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                    <Button type="submit" disabled={addMemberMutation.isPending}>
-                      <UserPlus className="h-4 w-4" />
-                      {t("addMember")}
-                    </Button>
-                  </form>
+                      <div className="relative flex-1">
+                        <Input
+                          type="email"
+                          placeholder={t("inviteEmailPlaceholder")}
+                          value={inviteEmail}
+                          onFocus={() => setShowSuggestions(true)}
+                          onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+                          onChange={(e) => {
+                            setInviteEmail(e.target.value);
+                            setShowSuggestions(true);
+                          }}
+                          required
+                          className="w-full bg-surface"
+                        />
+                        {showSuggestions && candidateUsers.length > 0 && (
+                          <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-border-strong bg-surface py-1 shadow-lg">
+                            {candidateUsers.map((candidate) => (
+                              <button
+                                key={candidate.id}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  setInviteEmail(candidate.email);
+                                  setShowSuggestions(false);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-xs transition-colors hover:bg-hover"
+                              >
+                                <span className="truncate font-medium text-primary">
+                                  {candidate.fullName}
+                                </span>
+                                <span className="shrink-0 font-mono text-[11px] text-secondary">
+                                  {candidate.email}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <select
+                        aria-label={t("yourRole")}
+                        value={inviteRole}
+                        onChange={(e) => setInviteRole(e.target.value as ProjectRole)}
+                        className="h-9 rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-primary"
+                      >
+                        {ProjectRoleSchema.options.map((r) => (
+                          <option key={r} value={r}>
+                            {r}
+                          </option>
+                        ))}
+                      </select>
+                      <Button type="submit" disabled={addMemberMutation.isPending}>
+                        <UserPlus className="h-4 w-4" />
+                        {t("addMember")}
+                      </Button>
+                    </form>
+                    <p className="text-xs text-secondary">
+                      {t("createAccountPrompt")}{" "}
+                      <Link href="/users" className="font-medium text-accent hover:underline">
+                        {t("createAccountAction")}
+                      </Link>
+                    </p>
+                  </div>
                 )}
 
                 {isMembersLoading ? (

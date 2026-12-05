@@ -28,6 +28,7 @@ import {
   Search,
   Settings,
   Sun,
+  Users,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -75,6 +76,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
 
   const activeProjectId = params?.projectId ?? projects?.[0]?.id;
   const activeProject = projects?.find((p) => p.id === activeProjectId);
+  const isAnyAdmin = Boolean(projects?.some((p) => p.myRole === "ADMIN"));
 
   useProjectSse(activeProjectId);
 
@@ -139,6 +141,21 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
             <FolderKanban className="h-4 w-4 shrink-0" />
             {!collapsed && <span>{tNav("projects")}</span>}
           </Link>
+
+          {isAnyAdmin && (
+            <Link
+              href="/users"
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+                pathname === "/users"
+                  ? "bg-active text-primary"
+                  : "text-secondary hover:bg-hover hover:text-primary",
+              )}
+            >
+              <Users className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>{tNav("users")}</span>}
+            </Link>
+          )}
 
           <div className="my-2 border-t border-border-subtle" />
 

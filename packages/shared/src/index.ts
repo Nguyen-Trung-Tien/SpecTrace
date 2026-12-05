@@ -11,4 +11,5 @@ export * from "./search.schemas.js";
 export * from "./test-case.schemas.js";
 export * from "./test-run.schemas.js";
 export * from "./traceability.schemas.js";
+export * from "./user.schemas.js";
 export * from "./utils/entity-code.js";

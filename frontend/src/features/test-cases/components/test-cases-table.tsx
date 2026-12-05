@@ -75,13 +75,19 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
         accessorKey: "code",
         header: t("codeColumn"),
         cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-accent">{row.original.code}</span>
+          <span className="whitespace-nowrap font-mono text-xs font-semibold text-accent">
+            {row.original.code}
+          </span>
         ),
       },
       {
         accessorKey: "title",
         header: t("titleColumn"),
-        cell: ({ row }) => <span className="font-medium text-primary">{row.original.title}</span>,
+        cell: ({ row }) => (
+          <span className="min-w-[200px] line-clamp-2 font-medium text-primary">
+            {row.original.title}
+          </span>
+        ),
       },
       {
         accessorKey: "status",
@@ -258,7 +264,7 @@ export function TestCasesTable({ projectId }: TestCasesTableProps) {
                 {table.getHeaderGroups().map((hg) => (
                   <tr key={hg.id}>
                     {hg.headers.map((header) => (
-                      <th key={header.id} className="px-4 py-2.5 font-medium">
+                      <th key={header.id} className="whitespace-nowrap px-4 py-2.5 font-medium">
                         {flexRender(header.column.columnDef.header, header.getContext())}
                       </th>
                     ))}
