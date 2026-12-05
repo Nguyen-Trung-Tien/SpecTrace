@@ -12,8 +12,17 @@ const frontendEnvSchema = z.object({
 
 export type FrontendEnv = z.infer<typeof frontendEnvSchema>;
 
+function getDefaultRawEnv(): Record<string, string | undefined> {
+  return {
+    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+    INTERNAL_API_URL: process.env.INTERNAL_API_URL,
+    NEXT_PUBLIC_APP_NAME: process.env.NEXT_PUBLIC_APP_NAME,
+    NEXT_PUBLIC_ENABLE_DEMO_LOGIN: process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN,
+  };
+}
+
 export function validateFrontendEnv(
-  rawEnv: Record<string, string | undefined> = process.env,
+  rawEnv: Record<string, string | undefined> = getDefaultRawEnv(),
 ): FrontendEnv {
   const parsed = frontendEnvSchema.safeParse({
     NEXT_PUBLIC_API_URL: rawEnv.NEXT_PUBLIC_API_URL,
