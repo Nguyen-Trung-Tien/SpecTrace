@@ -110,11 +110,11 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
         ) : (
           items.map((item) => (
             <div key={item.id} className="flex items-start justify-between gap-4 px-4 py-3">
-              <div className="flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 items-start gap-3">
                 <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-elevated text-accent">
                   <Activity className="h-3.5 w-3.5" />
                 </span>
-                <div className="space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-medium text-primary">
                       {item.actorName ?? item.actorEmail ?? t("systemActor")}
@@ -132,7 +132,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
                     )}
                   </div>
                   {Object.keys(item.diffJson).length > 0 && (
-                    <pre className="max-w-2xl overflow-x-auto rounded bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-secondary">
+                    <pre className="w-full max-w-2xl overflow-x-auto rounded bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-secondary">
                       {JSON.stringify(item.diffJson)}
                     </pre>
                   )}

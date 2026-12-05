@@ -77,9 +77,9 @@ function KanbanCard({
         <BugSeverityBadge severity={bug.severity} />
       </div>
       <p className="line-clamp-2 text-xs font-medium text-primary">{bug.title}</p>
-      <div className="mt-2 flex items-center justify-between text-[11px] text-secondary">
-        <span>{bug.assignee ? bug.assignee.fullName : unassignedLabel}</span>
-        {bug.testCaseCode && <span className="font-mono">{bug.testCaseCode}</span>}
+      <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-secondary">
+        <span className="truncate">{bug.assignee ? bug.assignee.fullName : unassignedLabel}</span>
+        {bug.testCaseCode && <span className="shrink-0 font-mono">{bug.testCaseCode}</span>}
       </div>
     </div>
   );

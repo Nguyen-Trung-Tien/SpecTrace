@@ -224,8 +224,8 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Topbar (48px) */}
-        <header className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-elevated px-4">
-          <div className="flex items-center gap-3">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-subtle bg-elevated px-4">
+          <div className="flex min-w-0 items-center gap-3">
             {projects && projects.length > 0 && (
               <select
                 aria-label={tCommon("switchProject")}
@@ -235,7 +235,7 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
                     router.push(`/projects/${e.target.value}`);
                   }
                 }}
-                className="h-8 rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-primary focus:outline-none focus:ring-2 focus:ring-accent/40"
+                className="h-8 max-w-[180px] truncate rounded-md border border-border-subtle bg-surface px-2.5 text-xs font-medium text-primary focus:outline-none focus:ring-2 focus:ring-accent/40 sm:max-w-[260px]"
               >
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -245,11 +245,11 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
               </select>
             )}
             {breadcrumb && (
-              <span className="text-xs font-medium text-secondary">/ {breadcrumb}</span>
+              <span className="truncate text-xs font-medium text-secondary">/ {breadcrumb}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -281,7 +281,9 @@ export function AppShell({ children, breadcrumb }: AppShellProps) {
           </div>
         </header>
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">{children}</main>
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-6">
+          {children}
+        </main>
       </div>
 
       <CommandPalette
