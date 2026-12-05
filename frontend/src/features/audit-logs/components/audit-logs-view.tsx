@@ -132,7 +132,7 @@ export function AuditLogsView({ projectId }: { projectId: string }) {
                     )}
                   </div>
                   {Object.keys(item.diffJson).length > 0 && (
-                    <pre className="w-full max-w-2xl overflow-x-auto rounded bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-secondary">
+                    <pre className="w-full max-w-3xl whitespace-pre-wrap break-all rounded bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-secondary">
                       {JSON.stringify(item.diffJson)}
                     </pre>
                   )}

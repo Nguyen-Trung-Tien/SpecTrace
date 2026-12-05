@@ -104,7 +104,7 @@ function KanbanColumn({
     <div
       ref={setNodeRef}
       className={cn(
-        "flex min-w-[200px] flex-1 flex-col rounded-lg border border-border-subtle bg-canvas p-2.5 transition-colors",
+        "flex min-w-0 flex-col rounded-lg border border-border-subtle bg-canvas p-2.5 transition-colors",
         isOver && "border-accent bg-accent-subtle/20",
       )}
     >
@@ -195,7 +195,7 @@ export function BugsKanban({ projectId, bugs, currentRole, onSelectBug }: BugsKa
       )}
 
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        <div className="flex gap-3 overflow-x-auto pb-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
           {KANBAN_COLUMNS.map((status) => {
             const colBugs = bugs.filter((b) => b.status === status);
             return (
